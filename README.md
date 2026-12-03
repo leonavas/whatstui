@@ -1,5 +1,7 @@
 # WhatsTUI
 
+![whatstui: WhatsApp in your terminal, built in Rust](assets/cover.png)
+
 A lightweight WhatsApp client for the terminal. It links to your phone as
 another device (like WhatsApp Web) and shows your chats, groups, pictures,
 voice notes and contact details in a terminal UI.
@@ -15,6 +17,13 @@ Portuguese in **Settings** (account menu, Alt+S), stored as
 > **Unofficial.** whatstui is not affiliated with, endorsed by or
 > connected to WhatsApp or Meta. "WhatsApp" is a trademark of its owner, used
 > here only to say what this connects to. Use it at your own risk.
+
+## Promo
+
+[![Watch the whatstui promo (1 minute)](assets/promo-poster.jpg)](https://github.com/leonavas/whatstui/blob/master/assets/promo.mp4)
+
+One minute of whatstui: search, reactions, the photo viewer and the shortcuts
+([promo.mp4](assets/promo.mp4)).
 
 ## Requirements
 
@@ -203,11 +212,11 @@ as `key = value` lines in `~/.config/whatstui/config` (`tray`,
 
 ## Omarchy plugin
 
-![WhatsApp in the Omarchy bar: badges, the hover preview and the menu](https://raw.githubusercontent.com/leonavas/omarchy-whatstui/master/preview.png)
+![WhatsApp in the Omarchy bar: badges, the hover preview and the menu](https://raw.githubusercontent.com/leonavas/omarchy-whatsapp-tui/master/preview.png)
 
 On [Omarchy](https://omarchy.org), the
-[WhatsTUI bar plugin](https://github.com/leonavas/omarchy-whatstui)
-(`leonavas.whatstui`) runs on whatstui and puts WhatsApp in the bar in
+[WhatsApp TUI bar plugin](https://github.com/leonavas/omarchy-whatsapp-tui)
+(`leonavas.whatsapp-tui`) runs on whatstui and puts WhatsApp in the bar in
 place of the tray icon:
 
 - red and blue badges for unread direct chats and groups (muted chats stay
@@ -222,14 +231,14 @@ place of the tray icon:
 Install whatstui first (above), then:
 
 ```sh
-omarchy plugin add https://github.com/leonavas/omarchy-whatstui.git
-omarchy plugin enable leonavas.whatstui --section right
+omarchy plugin add https://github.com/leonavas/omarchy-whatsapp-tui.git
+omarchy plugin enable leonavas.whatsapp-tui --section right
 ```
 
-Update it with `omarchy plugin update leonavas.whatstui`, then
+Update it with `omarchy plugin update leonavas.whatsapp-tui`, then
 `omarchy restart shell`. With the plugin in the bar, turn whatstui's own
 tray icon off in Settings (your name › Configurações), or with `tray = false`
-in the config. Remove it with `omarchy plugin remove leonavas.whatstui`.
+in the config. Remove it with `omarchy plugin remove leonavas.whatsapp-tui`.
 
 ## Auto-update
 
