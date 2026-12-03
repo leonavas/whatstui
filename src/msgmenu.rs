@@ -6,7 +6,7 @@
 //! own messages, recent enough, not in the chat with yourself. Forward
 //! selects the same way, then asks where to (`forward`).
 
-use crate::app::{App, Phase};
+use crate::app::{App, Focus, Phase};
 use crate::attach::{MENU_BG, MENU_HOVER};
 use crate::bridge::Msg;
 use crate::chatmenu::{boxed, separator};
@@ -106,6 +106,79 @@ pub struct Select {
     pub at: Option<String>,
 }
 
+/// The message picked with the keyboard (↑ in an empty message box), as
+/// slick picks one: letters act on it. By id, so it stays on its message
+/// as others come in, older or newer.
+pub struct Pick {
+    pub chat: String,
+    pub id: String,
+}
+
+/// What a key does to the picked message.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum PickKey {
+    Move(isize),
+    Open,
+    Edit,
+    React,
+    Forward,
+    Delete,
+    Menu,
+    Leave,
+    ToList,
+}
+
+/// ↑/k or ↓/j: a step back or on. A k or j held with Ctrl or Alt isn't one:
+/// Ctrl+K is the search's, from anywhere.
+pub(crate) fn nav_delta(k: KeyEvent) -> Option<isize> {
+    let plain = !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+    match k.code {
+        KeyCode::Up => Some(-1),
+        KeyCode::Down => Some(1),
+        KeyCode::Char('k') if plain => Some(-1),
+        KeyCode::Char('j') if plain => Some(1),
+        _ => None,
+    }
+}
+
+fn pick_key_of(k: KeyEvent) -> Option<PickKey> {
+    if let Some(d) = nav_delta(k) {
+        return Some(PickKey::Move(d));
+    }
+    if k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) {
+        return None;
+    }
+    Some(match k.code {
+        KeyCode::Enter => PickKey::Open,
+        KeyCode::Char('e' | 'E') => PickKey::Edit,
+        KeyCode::Char('r' | 'R') => PickKey::React,
+        KeyCode::Char('f' | 'F') => PickKey::Forward,
+        KeyCode::Delete => PickKey::Delete,
+        KeyCode::Char('m' | 'M') => PickKey::Menu,
+        KeyCode::Esc => PickKey::Leave,
+        KeyCode::Tab => PickKey::ToList,
+        _ => return None,
+    })
+}
+
+/// `delta` on from `cur` of `len`, held at the ends; the last when there's
+/// no `cur`. None when there's nothing.
+fn step_index(len: usize, cur: Option<usize>, delta: isize) -> Option<usize> {
+    let last = len.checked_sub(1)?;
+    Some(match cur {
+        Some(i) => (i as isize + delta).clamp(0, last as isize) as usize,
+        None => last,
+    })
+}
+
+/// Where a cursor on `cur` goes when the `gone` leave `ids`: the next one
+/// left, else the one before; None when none is left.
+fn survivor(ids: &[String], cur: &str, gone: &[String]) -> Option<String> {
+    let i = ids.iter().position(|x| x == cur)?;
+    let left = |x: &&String| !gone.contains(x);
+    ids[i + 1..].iter().find(left).or_else(|| ids[..i].iter().rev().find(left)).cloned()
+}
+
 /// One of your messages being edited in the message box; what was typed
 /// there before comes back after.
 pub struct Editing {
@@ -119,6 +192,8 @@ pub struct Editing {
 pub struct MsgMenu {
     popup: Option<Popup>,
     pub select: Option<Select>,
+    /// The message picked with the keyboard.
+    pub pick: Option<Pick>,
     /// The delete dialog over the selection, with its highlighted button.
     confirm: Option<Choice>,
     pub editing: Option<Editing>,
@@ -306,8 +381,17 @@ impl App {
 
     fn choose_msg_act(&mut self, a: Act) {
         let Some(p) = self.msg_menu.popup.take() else { return };
+        if a == Act::Sep {
+            self.msg_menu.popup = Some(p);
+            return;
+        }
+        self.msg_act(p, a);
+    }
+
+    /// What the menu's item does, also from a letter on the picked message.
+    fn msg_act(&mut self, p: Popup, a: Act) {
         match a {
-            Act::Sep => self.msg_menu.popup = Some(p),
+            Act::Sep => {}
             Act::Reply => self.start_reply(&p.chat, &p.id),
             Act::Copy => {
                 let text = self.find_msg(&p.chat, &p.id).map(plain).unwrap_or_default();
@@ -352,6 +436,7 @@ impl App {
     /// "Responder": the message waits over the box, which takes the keys.
     fn start_reply(&mut self, chat: &str, id: &str) {
         self.cancel_edit();
+        self.msg_menu.pick = None;
         self.msg_menu.replies.insert(chat.into(), id.into());
         self.focus_input();
     }
@@ -381,25 +466,13 @@ impl App {
         self.start_reply(&chat, &id);
     }
 
-    /// Up in an empty message box: your last message, if it can still be edited.
-    pub fn edit_last(&mut self) -> bool {
-        let Some(chat) = self.open.clone() else { return false };
-        let last = self.msgs.get(&chat).and_then(|l| l.iter().rev().find(|m| m.from_me && m.call.is_none())).cloned();
-        match last.filter(|m| self.editable(&chat, m)) {
-            Some(m) => {
-                self.start_edit(&chat, &m.id);
-                true
-            }
-            None => false,
-        }
-    }
-
     fn start_edit(&mut self, chat: &str, id: &str) {
         let Some(m) = self.find_msg(chat, id).cloned() else { return };
         if !self.editable(chat, &m) {
             return self.note(tr!("This message can no longer be edited", "Essa mensagem não pode mais ser editada"));
         }
         self.cancel_edit();
+        self.msg_menu.pick = None;
         let text = plain(&m);
         let saved = (std::mem::replace(&mut self.input, text.clone()), self.caret);
         self.caret = text.chars().count();
@@ -455,20 +528,112 @@ impl App {
     /// only; off screen, it's brought to the middle.
     fn pick_step(&mut self, delta: isize) {
         let Some(s) = self.msg_menu.select.as_ref() else { return };
-        let ids: Vec<&str> = self.msgs.get(&s.chat).map(|l| l.iter().filter(|m| m.call.is_none() && (!s.forward || forwardable(m))).map(|m| m.id.as_str()).collect()).unwrap_or_default();
-        let Some(last) = ids.len().checked_sub(1) else { return };
-        let i = match s.at.as_ref().and_then(|a| ids.iter().position(|x| x == a)) {
-            Some(i) => (i as isize + delta).clamp(0, last as isize) as usize,
-            None => last,
-        };
-        let id = ids[i].to_string();
+        let ids = self.pickable(&s.chat, s.forward);
+        let cur = s.at.as_ref().and_then(|a| ids.iter().position(|x| x == a));
+        let Some(i) = step_index(ids.len(), cur, delta) else { return };
+        let id = ids[i].clone();
+        self.show_msg(&id);
+        if let Some(s) = self.msg_menu.select.as_mut() {
+            s.at = Some(id);
+        }
+    }
+
+    /// The chat's messages a cursor stops on, in order: calls aside, and
+    /// forwarding, only what can go.
+    fn pickable(&self, chat: &str, forward: bool) -> Vec<String> {
+        self.msgs.get(chat).map(|l| l.iter().filter(|m| m.call.is_none() && (!forward || forwardable(m))).map(|m| m.id.clone()).collect()).unwrap_or_default()
+    }
+
+    /// Off screen, or only partly on it, the message is brought to the middle.
+    fn show_msg(&mut self, id: &str) {
         let area = self.msgs_area;
         let whole = self.bubbles.iter().find(|h| h.id == id).is_some_and(|h| h.rect.y > area.y && h.rect.bottom() < area.bottom());
         if !whole {
-            self.jump = Some(id.clone());
+            self.jump = Some(id.to_string());
         }
-        if let Some(s) = self.msg_menu.select.as_mut() {
-            s.at = Some(id);
+    }
+
+    /// The picked message, while it's there to act on: in the open chat,
+    /// the message box focused.
+    pub(crate) fn picked(&self) -> Option<(String, String)> {
+        let p = self.msg_menu.pick.as_ref()?;
+        let ok = self.focus == Focus::Input && self.open.as_ref() == Some(&p.chat) && self.find_msg(&p.chat, &p.id).is_some();
+        ok.then(|| (p.chat.clone(), p.id.clone()))
+    }
+
+    /// Up in an empty message box: into picking messages, from the newest.
+    pub fn start_pick(&mut self) -> bool {
+        let Some(chat) = self.open.clone() else { return false };
+        let Some(id) = self.pickable(&chat, false).pop() else { return false };
+        self.show_msg(&id);
+        self.msg_menu.pick = Some(Pick { chat, id });
+        true
+    }
+
+    /// ↑↓ on the picked message; down past the newest, back to the box.
+    fn pick_move(&mut self, delta: isize) {
+        let Some((chat, id)) = self.picked() else { return };
+        let ids = self.pickable(&chat, false);
+        let cur = ids.iter().position(|x| *x == id);
+        if delta > 0 && cur.is_some_and(|i| i + 1 == ids.len()) {
+            self.msg_menu.pick = None;
+            self.scroll = 0;
+            return;
+        }
+        let Some(i) = step_index(ids.len(), cur, delta) else { return };
+        let id = ids[i].clone();
+        self.show_msg(&id);
+        self.msg_menu.pick = Some(Pick { chat, id });
+    }
+
+    /// Messages leaving the chat: the picked one, if among them, gives way
+    /// to its neighbor.
+    fn repick(&mut self, chat: &str, gone: &[String]) {
+        let Some(p) = self.msg_menu.pick.as_ref().filter(|p| p.chat == chat && gone.contains(&p.id)) else { return };
+        let next = survivor(&self.pickable(chat, false), &p.id, gone);
+        self.msg_menu.pick = next.map(|id| Pick { chat: chat.to_string(), id });
+    }
+
+    /// The keys on the picked message, as slick's: letters act on it.
+    pub(crate) fn pick_key(&mut self, k: KeyEvent) {
+        let Some((chat, id)) = self.picked() else { return };
+        let Some(key) = pick_key_of(k) else { return };
+        let acts = self.acts(&chat, &id);
+        let bubble = self.bubbles.iter().find(|h| h.id == id).map(|h| h.rect);
+        let at = bubble.map_or(Position::new(self.msgs_area.x + self.msgs_area.width / 2, self.msgs_area.y + 1), |r| Position::new(r.right(), r.y + 1));
+        let popup = |sel| Popup { chat: chat.clone(), id: id.clone(), sel, at, right: true };
+        match key {
+            PickKey::Move(d) => self.pick_move(d),
+            PickKey::Leave => self.msg_menu.pick = None,
+            PickKey::ToList => {
+                self.msg_menu.pick = None;
+                self.focus = Focus::Sidebar;
+            }
+            PickKey::Open => {
+                let md = self.find_msg(&chat, &id).and_then(|m| m.media.as_ref()).filter(|md| md.kind == "image" || md.kind == "video");
+                if let Some(md) = md {
+                    let (video, gif) = (md.kind == "video", md.gif);
+                    self.open_media(crate::app::MediaHit { rect: bubble.unwrap_or_default(), chat, id, video, gif });
+                }
+            }
+            PickKey::Edit if !self.find_msg(&chat, &id).is_some_and(|m| m.from_me) => {
+                self.note(tr!("Only your own messages can be edited", "Só dá para editar as suas mensagens"));
+            }
+            PickKey::Edit => self.start_edit(&chat, &id),
+            PickKey::React if acts.contains(&Act::React) => self.msg_act(popup(Act::React), Act::React),
+            PickKey::React => self.note(tr!("Can't react to this message", "Não dá para reagir a essa mensagem")),
+            PickKey::Forward if acts.contains(&Act::Forward) => {
+                self.msg_act(popup(Act::Forward), Act::Forward);
+                self.open_forward();
+            }
+            PickKey::Forward => self.note(tr!("This message can't be forwarded", "Essa mensagem não pode ser encaminhada")),
+            PickKey::Delete => {
+                self.msg_act(popup(Act::Delete), Act::Delete);
+                self.ask_delete();
+            }
+            PickKey::Menu => {
+                self.open_msg_menu(id.clone(), at, true);
+            }
         }
     }
 
@@ -492,15 +657,19 @@ impl App {
         if self.msg_menu.editing.as_ref().is_some_and(|e| s.ids.contains(&e.id)) {
             self.cancel_edit();
         }
-        if let Some(list) = self.msgs.get_mut(&s.chat) {
-            if everyone {
+        if everyone {
+            if let Some(list) = self.msgs.get_mut(&s.chat) {
                 for m in list.iter_mut().filter(|m| s.ids.contains(&m.id)) {
                     m.text = tr!(REVOKED_MINE_EN, REVOKED_MINE).into();
                     m.media = None;
                     m.card = None;
                     m.reactions.clear();
                 }
-            } else {
+            }
+        } else {
+            // Gone for you: the picked message, if among them, gives way.
+            self.repick(&s.chat, &s.ids);
+            if let Some(list) = self.msgs.get_mut(&s.chat) {
                 list.retain(|m| !s.ids.contains(&m.id));
             }
         }
@@ -509,6 +678,7 @@ impl App {
 
     /// Messages deleted for you, here or on another device.
     pub fn removed(&mut self, chat: &str, ids: &[String]) {
+        self.repick(chat, ids);
         if let Some(list) = self.msgs.get_mut(chat) {
             list.retain(|m| !ids.contains(&m.id));
         }
@@ -528,14 +698,22 @@ impl App {
         if self.msg_menu.fwd.picker.is_some() {
             return self.forward_key(k);
         }
+        // Ctrl+K is the search's, from anywhere: the menu and the selection
+        // give way to it.
+        if k.modifiers.contains(KeyModifiers::CONTROL) && matches!(k.code, KeyCode::Char('k' | 'K')) {
+            self.msg_menu.popup = None;
+            self.msg_menu.end_select();
+            return false;
+        }
         let go = matches!(k.code, KeyCode::Enter | KeyCode::Char(' '));
         if let Some(p) = self.msg_menu.popup.as_ref() {
             let items = self.acts(&p.chat, &p.id);
             let Some(p) = self.msg_menu.popup.as_mut() else { return false };
-            match k.code {
-                KeyCode::Up | KeyCode::Char('k') | KeyCode::BackTab => p.sel = step(&items, p.sel, -1),
-                KeyCode::Down | KeyCode::Char('j') | KeyCode::Tab => p.sel = step(&items, p.sel, 1),
-                KeyCode::Esc | KeyCode::Char('q') => self.msg_menu.popup = None,
+            match (k.code, nav_delta(k)) {
+                (_, Some(d)) => p.sel = step(&items, p.sel, d),
+                (KeyCode::BackTab, _) => p.sel = step(&items, p.sel, -1),
+                (KeyCode::Tab, _) => p.sel = step(&items, p.sel, 1),
+                (KeyCode::Esc | KeyCode::Char('q'), _) => self.msg_menu.popup = None,
                 _ if go => {
                     let sel = p.sel;
                     self.choose_msg_act(sel);
@@ -563,10 +741,12 @@ impl App {
         }
         if let Some(s) = self.msg_menu.select.as_ref() {
             let forward = s.forward;
+            if let Some(d) = nav_delta(k) {
+                self.pick_step(d);
+                return true;
+            }
             match k.code {
                 KeyCode::Esc => self.msg_menu.select = None,
-                KeyCode::Up | KeyCode::Char('k') => self.pick_step(-1),
-                KeyCode::Down | KeyCode::Char('j') => self.pick_step(1),
                 KeyCode::Char(' ') => {
                     if let Some(id) = s.at.clone() {
                         self.toggle_pick(&id);
@@ -762,6 +942,25 @@ pub fn draw_checks(f: &mut Frame, app: &mut App, area: Rect) {
     }
 }
 
+/// The message picked with the keyboard: its rows lit, a ▸ in the margin.
+pub fn draw_pick(f: &mut Frame, app: &mut App, area: Rect) {
+    if app.msg_menu.select.is_some() {
+        return;
+    }
+    let Some((_, id)) = app.picked() else { return };
+    let Some(r) = app.bubbles.iter().find(|h| h.id == id).map(|h| h.rect) else { return };
+    for y in crate::ui::lit_rows(r, area, app.picker.is_some()) {
+        for x in area.left()..area.right() {
+            let cell = &mut f.buffer_mut()[(x, y)];
+            if cell.bg == Color::Reset {
+                cell.set_bg(PICKED);
+            }
+        }
+    }
+    let y = r.y + r.height.saturating_sub(1) / 2;
+    f.buffer_mut()[(area.x, y)].set_symbol("▸").set_fg(green());
+}
+
 /// Instead of the message box while selecting: ✕, how many, the trash (or
 /// forwarding, the forward button).
 pub fn draw_select_bar(f: &mut Frame, app: &mut App, area: Rect) {
@@ -885,6 +1084,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     if app.msg_menu.select.is_none() {
         app.msg_menu.confirm = None;
     }
+    // Its chat closed, the box left or the message gone: out of picking.
+    if app.msg_menu.pick.is_some() && app.picked().is_none() {
+        app.msg_menu.pick = None;
+    }
     draw_popup(f, app);
     draw_dialog(f, app);
     crate::forward::draw(f, app);
@@ -990,4 +1193,77 @@ fn draw_dialog(f: &mut Frame, app: &mut App) {
     f.render_widget(Clear, rect);
     app.msg_menu.dialog = rect;
     boxed(f, app, rect, lines);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(code: KeyCode, mods: KeyModifiers) -> KeyEvent {
+        KeyEvent::new(code, mods)
+    }
+
+    fn ids(v: &[&str]) -> Vec<String> {
+        v.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn nav_keys_step() {
+        assert_eq!(nav_delta(key(KeyCode::Up, KeyModifiers::NONE)), Some(-1));
+        assert_eq!(nav_delta(key(KeyCode::Down, KeyModifiers::NONE)), Some(1));
+        assert_eq!(nav_delta(key(KeyCode::Char('k'), KeyModifiers::NONE)), Some(-1));
+        assert_eq!(nav_delta(key(KeyCode::Char('j'), KeyModifiers::NONE)), Some(1));
+        assert_eq!(nav_delta(key(KeyCode::Char('x'), KeyModifiers::NONE)), None);
+    }
+
+    #[test]
+    fn ctrl_k_and_j_are_not_steps() {
+        // Ctrl+K is the search's: the menu, the selection and the picked
+        // message leave it alone.
+        assert_eq!(nav_delta(key(KeyCode::Char('k'), KeyModifiers::CONTROL)), None);
+        assert_eq!(nav_delta(key(KeyCode::Char('j'), KeyModifiers::CONTROL)), None);
+        assert_eq!(nav_delta(key(KeyCode::Char('k'), KeyModifiers::ALT)), None);
+        assert_eq!(pick_key_of(key(KeyCode::Char('k'), KeyModifiers::CONTROL)), None);
+        assert_eq!(pick_key_of(key(KeyCode::Char('K'), KeyModifiers::CONTROL | KeyModifiers::SHIFT)), None);
+    }
+
+    #[test]
+    fn pick_letters() {
+        let none = KeyModifiers::NONE;
+        let shift = KeyModifiers::SHIFT;
+        assert_eq!(pick_key_of(key(KeyCode::Up, none)), Some(PickKey::Move(-1)));
+        assert_eq!(pick_key_of(key(KeyCode::Char('j'), none)), Some(PickKey::Move(1)));
+        assert_eq!(pick_key_of(key(KeyCode::Enter, none)), Some(PickKey::Open));
+        assert_eq!(pick_key_of(key(KeyCode::Char('e'), none)), Some(PickKey::Edit));
+        assert_eq!(pick_key_of(key(KeyCode::Char('E'), shift)), Some(PickKey::Edit));
+        assert_eq!(pick_key_of(key(KeyCode::Char('R'), shift)), Some(PickKey::React));
+        assert_eq!(pick_key_of(key(KeyCode::Char('F'), shift)), Some(PickKey::Forward));
+        assert_eq!(pick_key_of(key(KeyCode::Delete, none)), Some(PickKey::Delete));
+        assert_eq!(pick_key_of(key(KeyCode::Char('m'), none)), Some(PickKey::Menu));
+        assert_eq!(pick_key_of(key(KeyCode::Esc, none)), Some(PickKey::Leave));
+        assert_eq!(pick_key_of(key(KeyCode::Tab, none)), Some(PickKey::ToList));
+        // Alt+R stays the reply's.
+        assert_eq!(pick_key_of(key(KeyCode::Char('r'), KeyModifiers::ALT)), None);
+        assert_eq!(pick_key_of(key(KeyCode::Char('x'), none)), None);
+    }
+
+    #[test]
+    fn steps_hold_at_the_ends() {
+        assert_eq!(step_index(0, None, -1), None);
+        assert_eq!(step_index(3, None, -1), Some(2));
+        assert_eq!(step_index(3, Some(2), -1), Some(1));
+        assert_eq!(step_index(3, Some(0), -1), Some(0));
+        assert_eq!(step_index(3, Some(2), 1), Some(2));
+    }
+
+    #[test]
+    fn a_removed_pick_goes_to_a_neighbor() {
+        let list = ids(&["a", "b", "c", "d"]);
+        assert_eq!(survivor(&list, "b", &ids(&["b"])), Some("c".into()));
+        assert_eq!(survivor(&list, "b", &ids(&["b", "c"])), Some("d".into()));
+        assert_eq!(survivor(&list, "d", &ids(&["d"])), Some("c".into()));
+        assert_eq!(survivor(&list, "c", &ids(&["c", "d"])), Some("b".into()));
+        assert_eq!(survivor(&list, "a", &list), None);
+        assert_eq!(survivor(&list, "z", &ids(&["z"])), None);
+    }
 }

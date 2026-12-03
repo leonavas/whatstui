@@ -1076,7 +1076,7 @@ impl App {
     /// A click on a photo or video opens it in the viewer, a video playing
     /// at once; without pictures (or, for a video, without kitty's or with
     /// the setting off) it opens outside, once it's downloaded.
-    fn open_media(&mut self, h: MediaHit) {
+    pub(crate) fn open_media(&mut self, h: MediaHit) {
         // A shared place's map opens the place in Maps.
         if let Some(url) = self.msgs.get(&h.chat).and_then(|l| l.iter().find(|m| m.id == h.id)).and_then(|m| m.place.as_ref()).map(|p| p.url.clone()) {
             if !url.is_empty() {
@@ -1228,6 +1228,8 @@ impl App {
         match self.focus {
             Focus::Sidebar => self.key_sidebar(k),
             Focus::Search => self.key_search(k),
+            // A message picked with ↑: its keys, as slick's.
+            Focus::Input if self.picked().is_some() => self.pick_key(k),
             Focus::Input => self.key_input(k),
         }
     }
@@ -1399,8 +1401,9 @@ impl App {
             KeyCode::Right if ctrl => self.caret = self.word_right(),
             KeyCode::Left => self.caret = self.caret.saturating_sub(1),
             KeyCode::Right => self.caret = (self.caret + 1).min(self.input.chars().count()),
-            // As on WhatsApp Web: Up in an empty box edits your last message.
-            KeyCode::Up if self.input.is_empty() && self.edit_last() => {}
+            // As in slick: Up in an empty box picks the newest message, to
+            // act on it (E edits yours).
+            KeyCode::Up if self.input.is_empty() && self.start_pick() => {}
             KeyCode::Up => self.caret_line(-1),
             KeyCode::Down => self.caret_line(1),
             KeyCode::Home => self.caret = 0,

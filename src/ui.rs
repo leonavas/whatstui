@@ -1388,6 +1388,7 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
         }
     }
     crate::msgmenu::draw_checks(f, app, full_msgs);
+    crate::msgmenu::draw_pick(f, app, full_msgs);
     crate::react::draw_quick(f, app);
     crate::msgmenu::draw_chevron(f, app);
     // The senders' pictures only whole, as the big emojis.
@@ -1439,6 +1440,7 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
 /// padding inside and of margin outside, above and below.
 fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
     let focused = app.focus == Focus::Input;
+    let picking = app.picked().is_some();
     let rounded = app.picker.is_some();
     let box_w = (area.width as usize).saturating_sub(2);
     // The clip and the smiley come before the text, as on WhatsApp Web.
@@ -1482,8 +1484,18 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
             vec![Span::styled(" ".repeat(ICONS_W), field)]
         };
         let text = if app.input.is_empty() && i == 0 {
-            let hint = if focused { tr!("Type a message", "Digite uma mensagem") } else { tr!("Type a message (Tab)", "Digite uma mensagem (Tab)") };
-            vec![Span::styled(hint, Style::new().fg(META_IN).bg(FIELD))]
+            let hint = if picking {
+                // What the picked message takes.
+                tr!(
+                    "↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back",
+                    "↑↓ navega · Enter abre · E edita · R reage · F encaminha · Del apaga · m menu · Esc volta"
+                )
+            } else if focused {
+                tr!("Type a message", "Digite uma mensagem")
+            } else {
+                tr!("Type a message (Tab)", "Digite uma mensagem (Tab)")
+            };
+            vec![Span::styled(truncate(hint, width), Style::new().fg(META_IN).bg(FIELD))]
         } else {
             crate::markup::typed_row(row, starts[first + i], &looks, field, CODE_IN, META_IN)
         };
@@ -1510,7 +1522,7 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
     let text_y = area.y + 2 + strip;
     app.attach_btn = Rect::new(x + 2, text_y, 3, 1);
     app.emoji_btn = Rect::new(x + 5, text_y, 3, 1);
-    if focused {
+    if focused && !picking {
         f.set_cursor_position(Position::new(x + 3 + ICONS_W as u16 + ccol as u16, text_y + (crow - first) as u16));
     }
 }

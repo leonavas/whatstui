@@ -100,7 +100,10 @@ The first start shows a QR code: scan it in WhatsApp on your phone, under
 | `Space` / `Enter`, `b`, `p`, `o`, `Esc` / `q` | in the viewer: play or stop the video, save it to your downloads folder, save it and show it in the file manager, open it outside the app, close |
 | `PgUp` `PgDn` | scroll the conversation |
 | `Enter` / `Shift+Enter` | send / new line |
-| `↑` in an empty message box | edit your last message (within 15 minutes; `Esc` gives up) |
+| `↑` in an empty message box | pick a message, starting from the newest; the message box shows what the picked one takes |
+| `↑` `↓` / `k` `j` on a picked message | move to the one before or after (the conversation scrolls to keep it on screen; `↓` past the newest goes back to the box) |
+| `Enter`, `E`, `R`, `F`, `Del`, `m` on a picked message | open its photo or video, edit it (yours, within 15 minutes; `Esc` gives up), react, forward, delete, its menu |
+| `Esc` / `Tab` on a picked message | back to the message box / to the chat list |
 | `Alt+R` | reply to the chat's last message; again, to the one before (`Esc` gives up) |
 | `Ctrl+B` / `Ctrl+I` | bold / italic (`Alt+B` / `Alt+I` where the terminal keeps them) |
 | `Ctrl+Shift+X` `M` `C` | strikethrough, monospace, code (`Alt+X` `Alt+M` `Alt+C` too) |
@@ -126,8 +129,8 @@ them in the viewer; a click outside the picture closes it), a business message's
 and the smiley in the message box, and your name at the foot of the chat
 list; right-click a chat (or click the chevron by its time) for its menu.
 
-Hovering a message shows a chevron in its corner (a right-click does the
-same) with its menu: **Responder**, **Copiar**, **Editar** (yours, for 15
+Hovering a message shows a chevron in its corner (a right-click, or `m` on
+a picked message, does the same) with its menu: **Responder**, **Copiar**, **Editar** (yours, for 15
 minutes), **Reagir**, **Abrir no Maps** (a shared place), **Dados da mensagem**
 (yours: when it was delivered, read and played; in a group, by whom, and how
 many it hasn't reached yet) and **Apagar**. Responder shows the message over the
