@@ -20,10 +20,9 @@ Portuguese in **Settings** (account menu, Alt+S), stored as
 
 ## Promo
 
-[![Watch the whatstui promo (1 minute)](assets/promo-poster.jpg)](https://github.com/leonavas/whatstui/blob/master/assets/promo.mp4)
+![whatstui in 40 seconds: navigation, search, reactions, replies, photos, voice notes and shortcuts](assets/promo.webp)
 
-One minute of whatstui: search, reactions, the photo viewer and the shortcuts
-([promo.mp4](assets/promo.mp4)).
+The full one-minute promo, with sound: [promo.mp4](https://github.com/leonavas/whatstui/raw/master/assets/promo.mp4).
 
 ## Requirements
 
