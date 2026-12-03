@@ -43,3 +43,10 @@ id_ed25519
 *.sqlite3-journal
 *.sqlite3-wal
 *.sqlite3-shm
+
+# promo video job (Sheltie take): kept locally, out of the repo
+/notas.md
+/producao/
+/renders/
+/roteiros/
+/video/
