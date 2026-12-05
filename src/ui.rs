@@ -18,28 +18,6 @@ use unicode_width::UnicodeWidthStr;
 
 // WhatsApp Web's dark theme; the greens follow the terminal's (`theme`).
 pub(crate) use crate::theme::{bubble_out, chip_on, chip_on_text, code_out, green, link_out, meta_out, rule_out};
-const BUBBLE_IN: Color = Color::Rgb(0x24, 0x26, 0x26);
-/// Monospace and code: a shade off each bubble, as on WhatsApp Web.
-const CODE_IN: Color = Color::Rgb(0x33, 0x36, 0x36);
-pub(crate) const TEXT: Color = Color::Rgb(0xFA, 0xFA, 0xFA);
-/// 60% white over each bubble.
-pub(crate) const META_IN: Color = Color::Rgb(0xA7, 0xA8, 0xA8);
-const READ_BLUE: Color = Color::Rgb(0x53, 0xBD, 0xEB);
-/// Links: WhatsApp's blue on the grey bubbles, a light green on our own.
-pub(crate) const LINK_IN: Color = Color::Rgb(0x53, 0xBD, 0xEB);
-pub(crate) const DAY_PILL: Color = Color::Rgb(0x1D, 0x1F, 0x1F);
-pub(crate) const FIELD: Color = Color::Rgb(0x24, 0x26, 0x26);
-pub(crate) const SELECTED: Color = Color::Rgb(0x2E, 0x2F, 0x2F);
-const NAMES: [Color; 8] = [
-    Color::Rgb(0xE5, 0x7A, 0x5F),
-    Color::Rgb(0x53, 0xBD, 0xEB),
-    Color::Rgb(0xA5, 0xB3, 0x37),
-    Color::Rgb(0xE5, 0x8E, 0xE9),
-    Color::Rgb(0xF5, 0xB0, 0x41),
-    Color::Rgb(0x06, 0xCF, 0x9C),
-    Color::Rgb(0xA7, 0x91, 0xFF),
-    Color::Rgb(0xFF, 0x72, 0x8E),
-];
 
 // Nerd Font half circles: the rounded ends of a one-row pill.
 pub(crate) const CAP_L: &str = "\u{e0b6}";
@@ -55,23 +33,18 @@ const DOWN: &str = "\u{f107}";
 const UP: &str = "\u{f106}";
 /// WhatsApp's check by a verified business's name, and by its own.
 const CHECK: &str = "\u{f0791}";
-const CHECK_BLUE: Color = Color::Rgb(0x1D, 0x9B, 0xF0);
-/// The rule over a business's buttons, on each bubble.
-const RULE_IN: Color = Color::Rgb(0x3A, 0x3D, 0x3E);
 const LINK_ICON: &str = "\u{f08e}";
 const REPLY_ICON: &str = "\u{f112}";
 const CALL_ICON: &str = "\u{f095}";
 const VIDEO_CALL_ICON: &str = "\u{f03d}";
 const COPY_ICON: &str = "\u{f0c5}";
 const LIST_ICON: &str = "\u{f03a}";
-/// WhatsApp's red, for a business that's closed.
-const CLOSED: Color = Color::Rgb(0xF1, 0x5C, 0x6D);
 
 /// The info panel's narrowest beside the conversation, slick's profile's.
 const PANEL: u16 = 44;
 
 pub(crate) fn dim() -> Style {
-    Style::new().fg(Color::DarkGray)
+    Style::new().fg(crate::theme::comment())
 }
 
 fn pill(text: String, fg: Color, bg: Color) -> Vec<Span<'static>> {
@@ -225,9 +198,9 @@ fn draw_tall_field(f: &mut Frame, app: &mut App, x: u16, y: u16, cols: u16, cap:
     // (row of the picture, first cell, cells across, row on screen).
     let pieces = [(0u32, 0u16, cols, y - 1), (1, 0, cap, y), (1, cols - cap, cap, y), (2, 0, cols, y + 1)];
     for (row, col, n, at) in pieces {
-        let key = (format!("field-{row}-{col}-{cols}-{:?}", rgb(FIELD)), n, 1);
+        let key = (format!("field-{row}-{col}-{cols}-{:?}", rgb(crate::theme::field())), n, 1);
         if !app.protocols.contains_key(&key) {
-            let pill = field_picture(rgb(FIELD), cols as u32 * w, h);
+            let pill = field_picture(rgb(crate::theme::field()), cols as u32 * w, h);
             let piece = image::imageops::crop_imm(&pill, col as u32 * w, row * h, n as u32 * w, h).to_image();
             let Ok(p) = picker.new_protocol(DynamicImage::ImageRgba8(piece), Rect::new(0, 0, n, 1).into(), Resize::Fit(None)) else { continue };
             app.protocols.insert(key.clone(), p);
@@ -276,7 +249,7 @@ fn draw_newest_btn(f: &mut Frame, app: &mut App, r: Rect) -> bool {
             let k = (((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
             ((px - x0 - k * dx).powi(2) + (py - y0 - k * dy).powi(2)).sqrt()
         };
-        let (bg, fg) = (rgb(RULE_IN), rgb(META_IN));
+        let (bg, fg) = (rgb(crate::theme::rule_in()), rgb(crate::theme::meta_in()));
         let mut img = RgbaImage::new(pw, ph);
         for (x, y, p) in img.enumerate_pixels_mut() {
             let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
@@ -568,7 +541,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         Phase::Dead(why) => center(
             f,
             area,
-            vec![Line::from(why.clone()).red(), Line::default(), Line::from(tr!("r restarts · q quits", "r reinicia · q sai")).style(dim())],
+            vec![Line::from(why.clone()).style(Style::new().fg(crate::theme::red())), Line::default(), Line::from(tr!("r restarts · q quits", "r reinicia · q sai")).style(dim())],
         ),
         _ => center(f, area, vec![Line::from(vec![Span::styled("WhatsTUI", Style::new().fg(green()).bold()), Span::raw(tr!("  connecting to WhatsApp…", "  conectando ao WhatsApp…"))])]),
     }
@@ -767,7 +740,7 @@ fn main_view(f: &mut Frame, app: &mut App, area: Rect) {
     crate::chatmenu::draw(f, app);
     crate::account::draw(f, app);
     // Last, so only what's still a link on screen becomes one for the terminal.
-    let is_link = |c: &ratatui::buffer::Cell| c.modifier.contains(Modifier::UNDERLINED) && (c.fg == LINK_IN || c.fg == link_out());
+    let is_link = |c: &ratatui::buffer::Cell| c.modifier.contains(Modifier::UNDERLINED) && (c.fg == crate::theme::link_in() || c.fg == link_out());
     for (r, url) in &app.msg_links {
         crate::links::osc8(f.buffer_mut(), *r, url, is_link);
     }
@@ -793,18 +766,18 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
     let inside = (field_w + 2).saturating_sub(2 * cap);
     let searching = app.focus == Focus::Search;
     let (text, fg) = if app.search.is_empty() && !searching {
-        (tr!("Search or start a new chat", "Pesquisar ou começar uma nova conversa").to_string(), META_IN)
+        (tr!("Search or start a new chat", "Pesquisar ou começar uma nova conversa").to_string(), crate::theme::meta_in())
     } else {
-        (app.search.clone(), TEXT)
+        (app.search.clone(), crate::theme::text())
     };
-    let icon_fg = if searching { green() } else { META_IN };
+    let icon_fg = if searching { green() } else { crate::theme::meta_in() };
     let text = truncate(&text, inside.saturating_sub(4));
     let pad = inside.saturating_sub(3 + text.width());
-    let end = |glyph| if tall.is_some() { Span::raw(" ".repeat(cap)) } else { Span::styled(glyph, Style::new().fg(FIELD)) };
+    let end = |glyph| if tall.is_some() { Span::raw(" ".repeat(cap)) } else { Span::styled(glyph, Style::new().fg(crate::theme::field())) };
     let mut search = vec![Span::raw(" "), end(CAP_L)];
-    search.push(Span::styled(format!("{SEARCH}  "), Style::new().fg(icon_fg).bg(FIELD)));
-    search.push(Span::styled(text, Style::new().fg(fg).bg(FIELD)));
-    search.push(Span::styled(" ".repeat(pad), Style::new().bg(FIELD)));
+    search.push(Span::styled(format!("{SEARCH}  "), Style::new().fg(icon_fg).bg(crate::theme::field())));
+    search.push(Span::styled(text, Style::new().fg(fg).bg(crate::theme::field())));
+    search.push(Span::styled(" ".repeat(pad), Style::new().bg(crate::theme::field())));
     search.push(end(CAP_R));
 
     // The chips: All, Unread, Favorites, Groups. Unread counts the list shown.
@@ -821,7 +794,7 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
     // Four of them: without the space inside the pills when the column is narrow.
     let tight = 1 + chips.iter().map(|(_, l)| l.width() + 5).sum::<usize>() > area.width as usize;
     for (filter, label) in chips {
-        let (fg, bg) = if app.filter == filter { (chip_on_text(), chip_on()) } else { (META_IN, FIELD) };
+        let (fg, bg) = if app.filter == filter { (chip_on_text(), chip_on()) } else { (crate::theme::meta_in(), crate::theme::field()) };
         let text = if tight { label } else { format!(" {label} ") };
         let w = text.width() as u16 + 2;
         if x + w <= area.right() {
@@ -858,7 +831,7 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
     let items = app.items();
     if items.is_empty() {
         let msg = if app.filter == Filter::All && !app.archived { tr!("No chats yet", "Nenhuma conversa ainda") } else { tr!("Nothing found", "Nada encontrado") };
-        f.render_widget(Paragraph::new(format!(" {msg}")).style(Style::new().fg(META_IN)), list);
+        f.render_widget(Paragraph::new(format!(" {msg}")).style(Style::new().fg(crate::theme::meta_in())), list);
         return;
     }
     let cur = app.cursor_index(&items);
@@ -905,14 +878,14 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
         let on = key.is_some() && key == lit;
         match item {
             Item::Header(t) => lines.push(Line::from(Span::styled(format!(" {t}"), Style::new().fg(green())))),
-            Item::Info(t) => lines.push(Line::from(Span::styled(format!(" {t}"), Style::new().fg(META_IN)))),
+            Item::Info(t) => lines.push(Line::from(Span::styled(format!(" {t}"), Style::new().fg(crate::theme::meta_in())))),
             Item::Archived => {
                 // How many archived chats wait, green while any does.
                 let n = app.chats.iter().filter(|c| c.archived && c.unread > 0).count();
-                let count = Span::styled(n.to_string(), Style::new().fg(if n > 0 { green() } else { META_IN }));
-                lines.push(lead_row(crate::chatmenu::ARCHIVE, Span::styled(tr!("Archived", "Arquivadas"), Style::new().fg(TEXT)), Some(count), width, avatar_w, on));
+                let count = Span::styled(n.to_string(), Style::new().fg(if n > 0 { green() } else { crate::theme::meta_in() }));
+                lines.push(lead_row(crate::chatmenu::ARCHIVE, Span::styled(tr!("Archived", "Arquivadas"), Style::new().fg(crate::theme::text())), Some(count), width, avatar_w, on));
             }
-            Item::Back => lines.push(lead_row("←", Span::styled(tr!("Archived", "Arquivadas"), Style::new().fg(TEXT).bold()), None, width, avatar_w, on)),
+            Item::Back => lines.push(lead_row("←", Span::styled(tr!("Archived", "Arquivadas"), Style::new().fg(crate::theme::text()).bold()), None, width, avatar_w, on)),
             Item::Chat(c) => {
                 lines.extend(chat_item(c, width, avatar_w, on, app.typing.contains_key(&c.jid), app.draft_line(&c.jid)));
                 pictures.push((y, c.jid.clone(), c.group));
@@ -923,14 +896,14 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
                 }
             }
             Item::Contact(c) => {
-                lines.extend(contact_item(&c.name, &phone(&c.jid), Style::new().fg(META_IN), width, avatar_w, on));
+                lines.extend(contact_item(&c.name, &phone(&c.jid), Style::new().fg(crate::theme::meta_in()), width, avatar_w, on));
                 pictures.push((y, c.jid.clone(), false));
             }
             Item::Number(n) => {
                 let (sub, style) = if n.exists {
                     (tr!("Start a chat", "Começar uma conversa"), Style::new().fg(green()))
                 } else {
-                    (tr!("This number isn't on WhatsApp", "Este número não está no WhatsApp"), Style::new().fg(META_IN))
+                    (tr!("This number isn't on WhatsApp", "Este número não está no WhatsApp"), Style::new().fg(crate::theme::meta_in()))
                 };
                 lines.extend(contact_item(&phone(&n.jid), sub, style, width, avatar_w, on));
                 pictures.push((y, n.jid.clone(), false));
@@ -941,7 +914,7 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
             }
         }
         // The rest of its rows, air under the two lines.
-        let bg = if on { Style::new().bg(SELECTED) } else { Style::new() };
+        let bg = if on { Style::new().bg(crate::theme::selected()) } else { Style::new() };
         while lines.len() < (y + h - list.y) as usize {
             lines.push(Line::from(" ".repeat(width)).style(bg));
         }
@@ -974,9 +947,9 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
         for x in x0..x0 + cols {
             f.buffer_mut()[(x, below)].set_bg(Color::Reset);
         }
-        draw_deco(f, app, Deco::Edge(true, cols, SELECTED), x0, below);
+        draw_deco(f, app, Deco::Edge(true, cols, crate::theme::selected()), x0, below);
         if top > inner.y && blank(f, top - 1) {
-            draw_deco(f, app, Deco::Edge(false, cols, SELECTED), x0, top - 1);
+            draw_deco(f, app, Deco::Edge(false, cols, crate::theme::selected()), x0, top - 1);
         }
     }
     if let Some((w, _)) = cells {
@@ -1003,13 +976,13 @@ pub(crate) fn display_name(name: &str, jid: &str) -> String {
 /// A one-line row with an icon where the pictures go, its text and, at the
 /// right, `right`: "Arquivadas" and its count, "← Arquivadas".
 fn lead_row(icon: &str, text: Span<'static>, right: Option<Span<'static>>, width: usize, avatar: Option<u16>, lit: bool) -> Line<'static> {
-    let bg = if lit { Style::new().bg(SELECTED) } else { Style::new() };
+    let bg = if lit { Style::new().bg(crate::theme::selected()) } else { Style::new() };
     // The icon in the middle of the picture's column.
     let (before, after) = match avatar {
         Some(w) => (1 + (w as usize).saturating_sub(1) / 2, (w as usize + 2).saturating_sub(2 + (w as usize).saturating_sub(1) / 2)),
         None => (1, 2),
     };
-    let mut spans = vec![Span::raw(" ".repeat(before)), Span::styled(icon.to_string(), Style::new().fg(META_IN)), Span::raw(" ".repeat(after.max(1))), text];
+    let mut spans = vec![Span::raw(" ".repeat(before)), Span::styled(icon.to_string(), Style::new().fg(crate::theme::meta_in())), Span::raw(" ".repeat(after.max(1))), text];
     let right_w = right.as_ref().map_or(0, |r| r.content.width());
     let used: usize = spans.iter().map(|s| s.content.width()).sum();
     spans.push(Span::raw(" ".repeat(width.saturating_sub(used + right_w + 1))));
@@ -1028,14 +1001,14 @@ fn lead(avatar: Option<u16>) -> String {
 
 /// A contact (or a typed number) found by the search: a name and a line under it.
 fn contact_item(title: &str, sub: &str, sub_style: Style, width: usize, avatar: Option<u16>, lit: bool) -> [Line<'static>; 2] {
-    let bg = if lit { Style::new().bg(SELECTED) } else { Style::new() };
+    let bg = if lit { Style::new().bg(crate::theme::selected()) } else { Style::new() };
     let lead = lead(avatar);
     let inner = width.saturating_sub(lead.width() + 1);
     let pad = |s: &str| " ".repeat(inner.saturating_sub(s.width()) + 1);
     let title = truncate(title, inner);
     let sub = truncate(sub, inner);
     [
-        Line::from(vec![Span::raw(lead.clone()), Span::styled(title.clone(), Style::new().fg(TEXT)), Span::raw(pad(&title))]).style(bg),
+        Line::from(vec![Span::raw(lead.clone()), Span::styled(title.clone(), Style::new().fg(crate::theme::text())), Span::raw(pad(&title))]).style(bg),
         Line::from(vec![Span::raw(lead), Span::styled(sub.clone(), sub_style), Span::raw(pad(&sub))]).style(bg),
     ]
 }
@@ -1043,16 +1016,16 @@ fn contact_item(title: &str, sub: &str, sub_style: Style, width: usize, avatar: 
 /// A message the search found: its chat and date, then the text around the
 /// match, the match in green.
 fn message_item(m: &Msg, chat: &str, query: &str, width: usize, lit: bool) -> [Line<'static>; 2] {
-    let bg = if lit { Style::new().bg(SELECTED) } else { Style::new() };
+    let bg = if lit { Style::new().bg(crate::theme::selected()) } else { Style::new() };
     let inner = width.saturating_sub(3);
     let date = short_time(m.ts);
     let name = truncate(chat, inner.saturating_sub(date.width() + 1));
     let gap = inner.saturating_sub(name.width() + date.width());
     let top = Line::from(vec![
         Span::raw("  "),
-        Span::styled(name, Style::new().fg(TEXT)),
+        Span::styled(name, Style::new().fg(crate::theme::text())),
         Span::raw(" ".repeat(gap)),
-        Span::styled(date, Style::new().fg(META_IN)),
+        Span::styled(date, Style::new().fg(crate::theme::meta_in())),
         Span::raw(" "),
     ])
     .style(bg);
@@ -1075,7 +1048,7 @@ fn message_item(m: &Msg, chat: &str, query: &str, width: usize, lit: bool) -> [L
         shown.insert(0, '…');
     }
     let shown = truncate(&shown, room);
-    let plain = Style::new().fg(META_IN);
+    let plain = Style::new().fg(crate::theme::meta_in());
     match at {
         Some(i) => {
             let rel = i - start + usize::from(start > 0);
@@ -1099,39 +1072,39 @@ const TICK_SLOT: &str = "\u{2800}\u{2800}";
 
 fn ticks(status: u8) -> (&'static str, Color) {
     match status {
-        0 => ("◷", META_IN),
-        1 => ("✓", META_IN),
-        2 => ("✓✓", META_IN),
-        _ => ("✓✓", READ_BLUE),
+        0 => ("◷", crate::theme::meta_in()),
+        1 => ("✓", crate::theme::meta_in()),
+        2 => ("✓✓", crate::theme::meta_in()),
+        _ => ("✓✓", crate::theme::read_blue()),
     }
 }
 
 fn chat_item(c: &Chat, width: usize, avatar: Option<u16>, lit: bool, typing: bool, draft: Option<String>) -> [Line<'static>; 2] {
-    let bg = if lit { Style::new().bg(SELECTED) } else { Style::new() };
+    let bg = if lit { Style::new().bg(crate::theme::selected()) } else { Style::new() };
     let lead = lead(avatar);
     let unread = c.unread > 0;
     let time = short_time(c.last_ts);
     let inner = width.saturating_sub(lead.width() + 1);
 
-    let name_style = if unread { Style::new().fg(TEXT).bold() } else { Style::new().fg(TEXT) };
+    let name_style = if unread { Style::new().fg(crate::theme::text()).bold() } else { Style::new().fg(crate::theme::text()) };
     // The lit row's chevron after the time, as WhatsApp Web's on hover: its menu.
     let chevron = if lit { format!(" {DOWN}") } else { String::new() };
     let name = truncate(&display_name(&c.name, &c.jid), inner.saturating_sub(time.width() + chevron.width() + 1));
     let gap = inner.saturating_sub(name.width() + time.width() + chevron.width());
-    let time_style = if unread && !c.muted { Style::new().fg(green()) } else { Style::new().fg(META_IN) };
+    let time_style = if unread && !c.muted { Style::new().fg(green()) } else { Style::new().fg(crate::theme::meta_in()) };
     let top = Line::from(vec![
         Span::raw(lead.clone()),
         Span::styled(name, name_style),
         Span::raw(" ".repeat(gap)),
         Span::styled(time, time_style),
-        Span::styled(chevron, Style::new().fg(META_IN)),
+        Span::styled(chevron, Style::new().fg(crate::theme::meta_in())),
         Span::raw(" "),
     ])
     .style(bg);
 
     // At the preview's end, as on WhatsApp Web: muted, pinned, the count.
     let mut right: Vec<Span> = Vec::new();
-    let icon = Style::new().fg(META_IN);
+    let icon = Style::new().fg(crate::theme::meta_in());
     for (on, glyph) in [(c.muted, crate::chatmenu::MUTED), (c.pinned, crate::chatmenu::PINNED)] {
         if on {
             if !right.is_empty() {
@@ -1144,8 +1117,8 @@ fn chat_item(c: &Chat, width: usize, avatar: Option<u16>, lit: bool, typing: boo
         if !right.is_empty() {
             right.push(Span::raw(" "));
         }
-        let badge = if c.muted { META_IN } else { green() };
-        right.extend(pill(c.unread.to_string(), Color::Black, badge));
+        let badge = if c.muted { crate::theme::meta_in() } else { green() };
+        right.extend(pill(c.unread.to_string(), crate::theme::on_accent(Color::Black), badge));
     }
     let right_w: usize = right.iter().map(|s| s.content.width()).sum();
     let mut left: Vec<Span> = vec![Span::raw(lead)];
@@ -1156,17 +1129,17 @@ fn chat_item(c: &Chat, width: usize, avatar: Option<u16>, lit: bool, typing: boo
         // What was left unsent, in place of the last message, as on the Web.
         let label = tr!("Draft: ", "Rascunho: ");
         left.push(Span::styled(truncate(label, room), Style::new().fg(green()).bold()));
-        left.push(Span::styled(truncate(&d, room.saturating_sub(label.width())), Style::new().fg(META_IN)));
+        left.push(Span::styled(truncate(&d, room.saturating_sub(label.width())), Style::new().fg(crate::theme::meta_in())));
     } else {
         let mut room = room;
         if c.from_me && !c.preview.is_empty() {
             // An avatar means pictures: the ticks are drawn over blanks.
-            let (t, color) = if avatar.is_some() { (TICK_SLOT, META_IN) } else { ticks(c.status) };
+            let (t, color) = if avatar.is_some() { (TICK_SLOT, crate::theme::meta_in()) } else { ticks(c.status) };
             left.push(Span::styled(t, Style::new().fg(color)));
             left.push(Span::raw(" "));
             room = room.saturating_sub(t.width() + 1);
         }
-        let style = if unread { Style::new().fg(TEXT) } else { Style::new().fg(META_IN) };
+        let style = if unread { Style::new().fg(crate::theme::text()) } else { Style::new().fg(crate::theme::meta_in()) };
         left.extend(crate::markup::line(&c.preview, room, style));
     }
     let used: usize = left.iter().map(|s| s.content.width()).sum();
@@ -1243,18 +1216,18 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
     let sub = match app.typing.get(&jid) {
         Some((who, _)) if group => Span::styled(tr!(format!("{who} is typing…"), format!("{who} está digitando…")), Style::new().fg(green())),
         Some(_) => Span::styled(tr!("typing…", "digitando…"), Style::new().fg(green())),
-        None if jid == "0@s.whatsapp.net" => Span::styled(tr!("Official WhatsApp account", "Conta oficial do WhatsApp"), Style::new().fg(META_IN)),
-        None if group => Span::styled(tr!("click here for group info", "clique para ver os dados do grupo"), Style::new().fg(META_IN)),
-        None if name == number => Span::styled(tr!("click here for contact info", "clique para ver os dados do contato"), Style::new().fg(META_IN)),
-        None => Span::styled(number, Style::new().fg(META_IN)),
+        None if jid == "0@s.whatsapp.net" => Span::styled(tr!("Official WhatsApp account", "Conta oficial do WhatsApp"), Style::new().fg(crate::theme::meta_in())),
+        None if group => Span::styled(tr!("click here for group info", "clique para ver os dados do grupo"), Style::new().fg(crate::theme::meta_in())),
+        None if name == number => Span::styled(tr!("click here for contact info", "clique para ver os dados do contato"), Style::new().fg(crate::theme::meta_in())),
+        None => Span::styled(number, Style::new().fg(crate::theme::meta_in())),
     };
     // The check after the name, as WhatsApp Web marks itself and verified businesses.
     let verified = jid == "0@s.whatsapp.net" || chat.as_ref().is_some_and(|c| c.verified);
-    let check = if verified { Span::styled(format!(" {CHECK}"), Style::new().fg(CHECK_BLUE)) } else { Span::raw("") };
+    let check = if verified { Span::styled(format!(" {CHECK}"), Style::new().fg(crate::theme::check_blue())) } else { Span::raw("") };
     let pad = " ".repeat(indent as usize);
     f.render_widget(
         Paragraph::new(vec![
-            Line::from(vec![Span::raw(pad.clone()), Span::styled(name, Style::new().fg(TEXT).bold()), check]),
+            Line::from(vec![Span::raw(pad.clone()), Span::styled(name, Style::new().fg(crate::theme::text()).bold()), check]),
             Line::from(vec![Span::raw(pad), sub]),
             Line::from("─".repeat(header.width as usize)).style(dim()),
         ]),
@@ -1414,7 +1387,7 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
         if !draw_newest_btn(f, app, r) {
             let label = format!(" {DOWN} ");
             let r = Rect { y: r.y + 1, width: label.width() as u16 + 2, height: 1, ..r };
-            f.render_widget(Paragraph::new(Line::from(pill(label, META_IN, RULE_IN))), r);
+            f.render_widget(Paragraph::new(Line::from(pill(label, crate::theme::meta_in(), crate::theme::rule_in()))), r);
         }
         app.newest_btn = r;
     }
@@ -1432,7 +1405,7 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
     } else {
         // Like WhatsApp: no box, just why.
         let r = Rect { y: input.y + 1, height: 1, ..input };
-        f.render_widget(Paragraph::new(read_only).style(Style::new().fg(META_IN)).alignment(Alignment::Center), r);
+        f.render_widget(Paragraph::new(read_only).style(Style::new().fg(crate::theme::meta_in())).alignment(Alignment::Center), r);
     }
 }
 
@@ -1455,7 +1428,7 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
     let h = (area.height as usize).saturating_sub(4 + strip as usize).max(1);
     let first = (crow + 1).saturating_sub(h);
 
-    let field = Style::new().fg(TEXT).bg(FIELD);
+    let field = Style::new().fg(crate::theme::text()).bg(crate::theme::field());
     // The padding rows' end cells stay bare: the pictures round them.
     let edge = if rounded { Style::new() } else { field };
     let padding = Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(box_w.saturating_sub(2)), field), Span::styled(" ", edge)]);
@@ -1476,7 +1449,7 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
     let n = shown.len();
     let mut lines = vec![Line::default(), padding.clone()];
     lines.extend((0..strip).map(|_| Line::from(Span::styled(" ".repeat(box_w), field))));
-    let icon = Style::new().fg(META_IN).bg(FIELD);
+    let icon = Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field());
     for (i, row) in shown.into_iter().enumerate() {
         let icons = if i == 0 {
             vec![Span::styled(format!("{CLIP}  "), icon), Span::styled(format!("{SMILEY}  "), icon)]
@@ -1495,9 +1468,9 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
             } else {
                 tr!("Type a message (Tab)", "Digite uma mensagem (Tab)")
             };
-            vec![Span::styled(truncate(hint, width), Style::new().fg(META_IN).bg(FIELD))]
+            vec![Span::styled(truncate(hint, width), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field()))]
         } else {
-            crate::markup::typed_row(row, starts[first + i], &looks, field, CODE_IN, META_IN)
+            crate::markup::typed_row(row, starts[first + i], &looks, field, crate::theme::code_in(), crate::theme::meta_in())
         };
         let pad = width.saturating_sub(row_width(&text));
         let mut spans = vec![Span::styled("   ", field)];
@@ -1509,7 +1482,7 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
     lines.push(padding);
     f.render_widget(Paragraph::new(lines), Rect { x, width: box_w as u16, ..area });
     if rounded {
-        for (row, col, d) in box_corners(1, n + 2 + strip as usize, 0, box_w, FIELD, 0) {
+        for (row, col, d) in box_corners(1, n + 2 + strip as usize, 0, box_w, crate::theme::field(), 0) {
             draw_deco(f, app, d, x + col as u16, area.y + row as u16);
         }
     }
@@ -1577,7 +1550,7 @@ pub(crate) fn caret_pos(s: &str, caret: usize, width: usize) -> (usize, usize) {
 
 /// The color a group gives a member's name, theirs in every message and quote.
 pub(crate) fn name_color(jid: &str) -> Color {
-    NAMES[jid.bytes().fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize)) % NAMES.len()]
+    crate::theme::names()[jid.bytes().fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize)) % 8]
 }
 
 /// The conversation as bubbles, a blank row between them. With pictures
@@ -1644,8 +1617,6 @@ struct AudioSpot {
     secs: u32,
 }
 
-const ORANGE: Color = Color::Rgb(0xFF, 0x9F, 0x1C);
-const PLAY: Color = Color::Rgb(0xC5, 0xCD, 0xD1);
 const MIC: &str = "\u{f130}";
 const HEADPHONES: &str = "\u{f025}";
 const PLAY_GLYPH: &str = "\u{f04b}";
@@ -1671,17 +1642,17 @@ fn audio_rows(a: &Audio, now: Option<&Now>, from_me: bool, bg: Color, meta_fg: C
     let icon = match cell {
         Some(_) => blank(icon_w),
         None if a.ptt => Span::styled(MIC, on(green())),
-        None => Span::styled(HEADPHONES, on(ORANGE)),
+        None => Span::styled(HEADPHONES, on(crate::theme::orange())),
     };
     let state = now.map(|n| n.state);
     let button = match state {
         Some(State::Loading) => {
             let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
-            Span::styled(format!("{} ", SPIN[(ms / 100) as usize % SPIN.len()]), on(PLAY))
+            Span::styled(format!("{} ", SPIN[(ms / 100) as usize % SPIN.len()]), on(crate::theme::play()))
         }
         _ if cell.is_some() => blank(2),
-        Some(State::Playing) => Span::styled(format!("{PAUSE_GLYPH} "), on(PLAY)),
-        _ => Span::styled(format!("{PLAY_GLYPH} "), on(if a.playable { PLAY } else { meta_fg })),
+        Some(State::Playing) => Span::styled(format!("{PAUSE_GLYPH} "), on(crate::theme::play())),
+        _ => Span::styled(format!("{PLAY_GLYPH} "), on(if a.playable { crate::theme::play() } else { meta_fg })),
     };
     // mpv's length once it's playing: the message's is rounded, or missing.
     let dur = now.map(|n| n.dur).filter(|&d| d > 0.0).unwrap_or(a.secs as f64);
@@ -1691,7 +1662,7 @@ fn audio_rows(a: &Audio, now: Option<&Now>, from_me: bool, bg: Color, meta_fg: C
         _ => 0.0,
     };
     let knob = (frac * (track_w - 1) as f64).round() as usize;
-    let accent = if from_me { link_out() } else { LINK_IN };
+    let accent = if from_me { link_out() } else { crate::theme::link_in() };
     // A cell of padding on each side: a player wants more room than text.
     let mut top = vec![blank(1), icon, blank(1), button, blank(1)];
     top.push(Span::styled("━".repeat(knob), on(accent)));
@@ -1742,7 +1713,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
             let pad = width.saturating_sub(label.width() + 2) / 2;
             out.push(Line::default());
             let mut spans = vec![Span::raw(" ".repeat(pad))];
-            spans.extend(pill(label, META_IN, DAY_PILL));
+            spans.extend(pill(label, crate::theme::meta_in(), crate::theme::day_pill()));
             out.push(Line::from(spans));
             prev_day = Some(day);
             prev_sender = None;
@@ -1779,13 +1750,13 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
                 name_at = Some((out.len(), left, shown.width()));
                 out.push(Line::from(vec![Span::raw(" ".repeat(left)), Span::styled(shown, name)]));
             }
-            let mut stamp = vec![Span::styled(format!(" {}", t.format("%H:%M")), Style::new().fg(META_IN).bg(DAY_PILL))];
+            let mut stamp = vec![Span::styled(format!(" {}", t.format("%H:%M")), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill()))];
             // Big emojis only come with pictures: the ticks are one, over blanks.
             let tick_col = row_width(&stamp);
             if m.from_me {
-                stamp.push(Span::styled(" ".repeat(crate::ticks::CELLS as usize), Style::new().bg(DAY_PILL)));
+                stamp.push(Span::styled(" ".repeat(crate::ticks::CELLS as usize), Style::new().bg(crate::theme::day_pill())));
             }
-            stamp.push(Span::styled(" ", Style::new().bg(DAY_PILL)));
+            stamp.push(Span::styled(" ", Style::new().bg(crate::theme::day_pill())));
             let pw = row_width(&stamp) + 2;
             let (ex, px) = if m.from_me { (width - 2 - ew, width.saturating_sub(2 + pw)) } else { (left, left + ew.saturating_sub(pw)) };
             match sticker {
@@ -1796,9 +1767,9 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
             if m.from_me {
                 decos.push((out.len(), px + 1 + tick_col, Deco::Ticks(m.status, ticks(m.status).1)));
             }
-            let mut spans = vec![Span::raw(" ".repeat(px)), Span::styled(CAP_L, Style::new().fg(DAY_PILL))];
+            let mut spans = vec![Span::raw(" ".repeat(px)), Span::styled(CAP_L, Style::new().fg(crate::theme::day_pill()))];
             spans.extend(stamp);
-            spans.push(Span::styled(CAP_R, Style::new().fg(DAY_PILL)));
+            spans.push(Span::styled(CAP_R, Style::new().fg(crate::theme::day_pill())));
             out.push(Line::from(spans));
             let (sx, sw) = (ex.min(px), (ex + ew).max(px + pw) - ex.min(px));
             let top = out.len() - 1 - eh as usize;
@@ -1808,8 +1779,8 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
             continue;
         }
 
-        let (bg, meta_fg) = if m.from_me { (bubble_out(), meta_out()) } else { (BUBBLE_IN, META_IN) };
-        let body = Style::new().fg(TEXT).bg(bg);
+        let (bg, meta_fg) = if m.from_me { (bubble_out(), meta_out()) } else { (crate::theme::bubble_in(), crate::theme::meta_in()) };
+        let body = Style::new().fg(crate::theme::text()).bg(bg);
         let meta = Style::new().fg(meta_fg).bg(bg);
 
         // The bubble's content, row by row.
@@ -1827,7 +1798,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
         }
         // A quote in a box of its own, as WhatsApp Web's: a bar in its
         // author's color, their name, then up to two lines of it.
-        let quote_bg = if m.from_me { code_out() } else { DAY_PILL };
+        let quote_bg = if m.from_me { code_out() } else { crate::theme::day_pill() };
         let mut quote_rows = 0..0;
         if !m.quote.is_empty() {
             let bar_color = if m.quote_from.is_empty() { green() } else { name_color(&m.quote_from) };
@@ -1868,7 +1839,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
             None => m.text.as_str(),
         };
         // Links underlined in their color, on every row they wrap onto.
-        let link = Style::new().fg(if m.from_me { link_out() } else { LINK_IN }).bg(bg).add_modifier(Modifier::UNDERLINED);
+        let link = Style::new().fg(if m.from_me { link_out() } else { crate::theme::link_in() }).bg(bg).add_modifier(Modifier::UNDERLINED);
         let mut pieces = Vec::new();
         // An audio is a player, not its text.
         let audio = audio_of(m);
@@ -1889,7 +1860,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
         } else {
             // WhatsApp's formatting, its markers hidden: the rows' widths are what's shown.
             let mention = Style::new().fg(if m.from_me { link_out() } else { green() }).bg(bg);
-            let looks = crate::markup::Looks { base: body, link, mention, shade: if m.from_me { code_out() } else { CODE_IN }, dim: meta_fg };
+            let looks = crate::markup::Looks { base: body, link, mention, shade: if m.from_me { code_out() } else { crate::theme::code_in() }, dim: meta_fg };
             let (text, mut at) = crate::markup::mentions(text, &m.mentions);
             // A place's name is the link to it.
             if let (Some((_, n)), Some(p)) = (&place, &m.place) {
@@ -1940,7 +1911,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
 
         let mut footer = vec![Span::styled(t.format("%H:%M").to_string(), meta)];
         let (tick_text, tick_color) = ticks(m.status);
-        let tick_color = if tick_color == META_IN { meta_fg } else { tick_color };
+        let tick_color = if tick_color == crate::theme::meta_in() { meta_fg } else { tick_color };
         if m.from_me && rounded {
             // Blanks the ticks' picture goes over.
             footer.push(Span::styled(" ".repeat(crate::ticks::CELLS as usize), Style::new().bg(bg)));
@@ -1980,7 +1951,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
         if audio.is_some() {
             rows.push(Vec::new());
         }
-        let rule = Style::new().fg(if m.from_me { rule_out() } else { RULE_IN }).bg(bg);
+        let rule = Style::new().fg(if m.from_me { rule_out() } else { crate::theme::rule_in() }).bg(bg);
         let button = Style::new().fg(green()).bg(bg);
         for (label, url) in &buttons {
             rows.push(vec![Span::styled("─".repeat(content_w), rule)]);
@@ -2044,7 +2015,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
             let col = x + 2;
             // The button's a picture, but for the spinner while it downloads.
             if rounded && state != Some(State::Loading) {
-                let color = if a.playable { PLAY } else { meta_fg };
+                let color = if a.playable { crate::theme::play() } else { meta_fg };
                 decos.push((top + row, col + icon_w + 1, Deco::Play(state == Some(State::Playing), color)));
             }
             audios.push(AudioSpot {
@@ -2116,15 +2087,15 @@ fn call_line(c: &crate::bridge::Call, from_me: bool, time: &str, width: usize) -
     let tail = if note.is_empty() { format!(" · {time} ") } else { format!(" · {note} · {time} ") };
     let what = truncate(&what, width.saturating_sub(4 + head.width() + tail.width()));
     let pad = width.saturating_sub(head.width() + what.width() + tail.width() + 2) / 2;
-    let bg = Style::new().bg(DAY_PILL);
-    let lead = if missed { CLOSED } else { META_IN };
+    let bg = Style::new().bg(crate::theme::day_pill());
+    let lead = if missed { crate::theme::closed() } else { crate::theme::meta_in() };
     Line::from(vec![
         Span::raw(" ".repeat(pad)),
-        Span::styled(CAP_L, Style::new().fg(DAY_PILL)),
+        Span::styled(CAP_L, Style::new().fg(crate::theme::day_pill())),
         Span::styled(head, bg.fg(lead)),
-        Span::styled(what, bg.fg(if missed { CLOSED } else { TEXT })),
-        Span::styled(tail, bg.fg(META_IN)),
-        Span::styled(CAP_R, Style::new().fg(DAY_PILL)),
+        Span::styled(what, bg.fg(if missed { crate::theme::closed() } else { crate::theme::text() })),
+        Span::styled(tail, bg.fg(crate::theme::meta_in())),
+        Span::styled(CAP_R, Style::new().fg(crate::theme::day_pill())),
     ])
 }
 
@@ -2159,7 +2130,7 @@ fn push_reactions(out: &mut Vec<Line<'static>>, spots: &mut [Spot], m: &Msg, x: 
     let pw = label.width() + 2;
     let col = if m.from_me { (x + w).saturating_sub(pw + 1) } else { x + 1 }.min(width.saturating_sub(pw));
     let mut spans = vec![Span::raw(" ".repeat(col))];
-    spans.extend(pill(label, TEXT, FIELD));
+    spans.extend(pill(label, crate::theme::text(), crate::theme::field()));
     if let Some(s) = spots.last_mut() {
         s.pill = Some((out.len(), col, pw));
     }
@@ -2201,7 +2172,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
     // The header, as tall as the conversation's so their rules line up.
     let title = if group { tr!("Group info", "Dados do grupo") } else { tr!("Contact info", "Dados do contato") };
     f.render_widget(
-        Paragraph::new(Line::from(vec![Span::styled(" ✕   ", Style::new().fg(META_IN)), Span::styled(title, Style::new().fg(TEXT).bold())]))
+        Paragraph::new(Line::from(vec![Span::styled(" ✕   ", Style::new().fg(crate::theme::meta_in())), Span::styled(title, Style::new().fg(crate::theme::text()).bold())]))
             .block(Block::new().borders(Borders::BOTTOM).border_style(dim())),
         Rect { height: 3, ..inner },
     );
@@ -2209,8 +2180,8 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
     let body = Rect { y: inner.y + 3, height: inner.height - 3, ..inner };
 
     let center_line = |text: String, style: Style| Line::from(Span::styled(truncate(&text, w.saturating_sub(4)), style)).alignment(Alignment::Center);
-    let meta = Style::new().fg(META_IN);
-    let text = Style::new().fg(TEXT);
+    let meta = Style::new().fg(crate::theme::meta_in());
+    let text = Style::new().fg(crate::theme::text());
     // Text sits 2 cells in from both sides.
     let text_w = w.saturating_sub(4);
     let mut lines: Vec<Line> = vec![Line::default()];
@@ -2262,7 +2233,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
             // Open or not, as WhatsApp Web puts it: "Aberta até às 17:00".
             let open = (!d.hours.is_empty()).then(|| opening(&d.hours, d.tz));
             if let Some(o) = &open {
-                let (word, color) = if o.open { (tr!("Open", "Aberta"), green()) } else { (tr!("Closed", "Fechada"), CLOSED) };
+                let (word, color) = if o.open { (tr!("Open", "Aberta"), green()) } else { (tr!("Closed", "Fechada"), crate::theme::closed()) };
                 let mut spans = vec![Span::styled(word, Style::new().fg(color))];
                 if !o.next.is_empty() {
                     spans.push(Span::styled(format!(" {}", o.next), meta));
@@ -2271,7 +2242,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
             }
             if !d.error.is_empty() {
                 lines.push(Line::default());
-                lines.push(center_line(tr!(format!("Couldn't load: {}", d.error), format!("Não carregou: {}", d.error)), Style::new().fg(Color::Red)));
+                lines.push(center_line(tr!(format!("Couldn't load: {}", d.error), format!("Não carregou: {}", d.error)), Style::new().fg(crate::theme::red())));
             }
 
             if group {
@@ -2311,7 +2282,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
                     let (now, color) = match (o.always, o.open) {
                         (true, _) => (tr!("Open 24 hours", "Aberta 24 horas"), green()),
                         (_, true) => (tr!("Open now", "Aberta agora"), green()),
-                        _ => (tr!("Closed now", "Fechada agora"), CLOSED),
+                        _ => (tr!("Closed now", "Fechada agora"), crate::theme::closed()),
                     };
                     let today = if o.always { String::new() } else { day_hours(&d.hours, o.day) };
                     let right = format!("{today}  {}", if view.week { UP } else { DOWN });
@@ -2451,7 +2422,7 @@ fn section(lines: &mut Vec<Line<'static>>, w: usize, title: &str, icon: &str) {
     lines.push(Line::from("─".repeat(w)).style(dim()));
     lines.push(Line::default());
     let pad = w.saturating_sub(4 + title.width() + icon.width());
-    lines.push(Line::from(Span::styled(format!("  {title}{}{icon}", " ".repeat(pad)), Style::new().fg(META_IN))));
+    lines.push(Line::from(Span::styled(format!("  {title}{}{icon}", " ".repeat(pad)), Style::new().fg(crate::theme::meta_in()))));
 }
 
 /// Where a business's week stands now, on its own clock.
@@ -2535,7 +2506,7 @@ fn opening(hours: &[Hours], tz: Option<i32>) -> Opening {
 /// Text wrapped to `width` after `lead`, with WhatsApp's formatting, its
 /// links and e-mails in green.
 fn paragraph(lines: &mut Vec<Line<'static>>, text: &str, width: usize, lead: &str) {
-    let looks = crate::markup::Looks { base: Style::new().fg(TEXT), link: Style::new().fg(green()), mention: Style::new().fg(green()), shade: CODE_IN, dim: META_IN };
+    let looks = crate::markup::Looks { base: Style::new().fg(crate::theme::text()), link: Style::new().fg(green()), mention: Style::new().fg(green()), shade: crate::theme::code_in(), dim: crate::theme::meta_in() };
     for row in crate::markup::rows(text, width, &looks, &[]).0 {
         let mut spans = vec![Span::raw(lead.to_string())];
         spans.extend(row);
@@ -2605,7 +2576,7 @@ fn notice(f: &mut Frame, app: &App, conv: Rect) {
     let r = if app.input_area.width > 0 { app.input_area } else { conv };
     let row = Rect { y: r.bottom().saturating_sub(1), height: 1, ..r };
     let text = truncate(text, row.width.saturating_sub(2) as usize);
-    f.render_widget(Paragraph::new(text).red().alignment(Alignment::Center), row);
+    f.render_widget(Paragraph::new(text).style(Style::new().fg(crate::theme::red())).alignment(Alignment::Center), row);
 }
 
 pub(crate) fn local(ts: i64) -> DateTime<Local> {

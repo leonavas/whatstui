@@ -3,10 +3,10 @@
 //! `emojis` crate) and by their Portuguese ones (CLDR's, in emoji_pt.txt).
 
 use crate::app::{App, Focus};
-use crate::ui::{box_corners, draw_deco, DAY_PILL, META_IN};
+use crate::ui::{box_corners, draw_deco};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
@@ -19,8 +19,6 @@ use unicode_width::UnicodeWidthStr;
 const LIMIT: usize = 30;
 /// The selected emoji's name, at the box's right end, cut at this.
 const NAME_W: usize = 24;
-/// Around the selected emoji.
-const RING: Color = Color::Rgb(0xD1, 0xD7, 0xDB);
 /// WhatsApp's most used first, among matches equally good.
 const FREQUENT: [&str; 40] = [
     "❤", "😂", "👍", "🙏", "😍", "😊", "🥰", "😘", "🔥", "🎉", "😭", "🤣", "😅", "😁", "👏", "💪", "😉", "🤔", "😢", "😎",
@@ -268,10 +266,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let w = 3 * k + 3 + extra;
 
     let rounded = app.picker.is_some();
-    let bg = Style::new().bg(DAY_PILL);
+    let bg = Style::new().bg(crate::theme::day_pill());
     // The corner cells stay bare: the pictures round them.
     let edge = if rounded { Style::new() } else { bg };
-    let ring = Style::new().fg(RING).bg(DAY_PILL);
+    let ring = Style::new().fg(crate::theme::ring()).bg(crate::theme::day_pill());
     let s = p.sel - p.off;
     let mut rows: [Vec<Span>; 3] = [vec![Span::styled(" ", edge)], vec![Span::styled(" ", bg)], vec![Span::styled(" ", edge)]];
     for b in 0..=k {
@@ -296,7 +294,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         let name = truncate(p.hits[p.sel].1, name_w);
         let pad = extra - name.width();
         rows[0].push(Span::styled(" ".repeat(extra), bg));
-        rows[1].push(Span::styled(format!("  {name}"), Style::new().fg(META_IN).bg(DAY_PILL)));
+        rows[1].push(Span::styled(format!("  {name}"), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill())));
         rows[1].push(Span::styled(" ".repeat(pad - 2), bg));
         rows[2].push(Span::styled(" ".repeat(extra), bg));
     }
@@ -309,7 +307,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     p.slots = (0..k).map(|j| (Rect::new(x + 1 + 3 * j as u16, y, 3, 3), p.off + j)).collect();
     f.render_widget(Paragraph::new(rows.map(Line::from).to_vec()), area);
     if rounded {
-        for (row, col, d) in box_corners(0, 3, 0, w, DAY_PILL, 0) {
+        for (row, col, d) in box_corners(0, 3, 0, w, crate::theme::day_pill(), 0) {
             draw_deco(f, app, d, x + col as u16, y + row as u16);
         }
     }

@@ -142,7 +142,16 @@ fn main() {
     let (tray_tx, mut tray) = (tx.clone(), None::<tray::Tray>);
     // ratatui's setup (raw mode, the alternate screen, the panic hook), then
     // its terminal on the backend that draws wide emojis right.
+    // The palette file, before anything is drawn or asked of the terminal.
+    theme::init_palette();
     drop(ratatui::init());
+    theme::apply_terminal();
+    // A crash puts the terminal's own colors back too.
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        theme::restore_terminal();
+        hook(info)
+    }));
     let mut term = ratatui::Terminal::new(backend::Wide(ratatui::backend::CrosstermBackend::new(std::io::stdout())))
         .expect("failed to initialize terminal");
     // Asks the terminal what graphics it speaks, before anything else reads
@@ -225,6 +234,7 @@ fn main() {
     app.video.shutdown();
     let _ = crossterm::execute!(std::io::stdout(), PopKeyboardEnhancementFlags, DisableMouseCapture, DisableBracketedPaste, DisableFocusChange);
     app.save_drafts();
+    theme::restore_terminal();
     ratatui::restore();
     app.unpublish();
     // Into the installed update: dropping the app stops the bridge; the lock

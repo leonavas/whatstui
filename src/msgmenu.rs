@@ -7,11 +7,10 @@
 //! selects the same way, then asks where to (`forward`).
 
 use crate::app::{App, Focus, Phase};
-use crate::attach::{MENU_BG, MENU_HOVER};
 use crate::bridge::Msg;
 use crate::chatmenu::{boxed, separator};
 use crate::react::SMILEY;
-use crate::ui::{box_corners, display_name, draw_deco, green, name_color, truncate, wrap, BL, CAP_L, CAP_R, DAY_PILL, META_IN, TEXT, TL};
+use crate::ui::{box_corners, display_name, draw_deco, green, name_color, truncate, wrap, BL, CAP_L, CAP_R, TL};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -37,8 +36,6 @@ pub(crate) const BOX_ON: &str = "\u{f0135}";
 
 /// The column the checkboxes take while selecting.
 pub const CHECK_W: u16 = 6;
-/// A selected message's rows.
-const PICKED: Color = Color::Rgb(0x2E, 0x2F, 0x2F);
 
 /// WhatsApp takes edits for 15 minutes, and deletes for everyone for
 /// about two and a half days.
@@ -909,7 +906,7 @@ pub fn draw_chevron(f: &mut Frame, app: &mut App) {
     }
     let (x, y) = (h.rect.right() - 2, h.rect.y);
     let bg = f.buffer_mut()[(x - 1, y)].bg;
-    f.buffer_mut()[(x, y)].set_symbol(CHEVRON).set_fg(META_IN).set_bg(bg);
+    f.buffer_mut()[(x, y)].set_symbol(CHEVRON).set_fg(crate::theme::meta_in()).set_bg(bg);
     app.msg_menu.chevron = Some((Rect::new(x - 1, y, 2, 1), h.id.clone()));
 }
 
@@ -927,12 +924,12 @@ pub fn draw_checks(f: &mut Frame, app: &mut App, area: Rect) {
                 for x in area.left()..area.right() {
                     let cell = &mut f.buffer_mut()[(x, y)];
                     if cell.bg == Color::Reset {
-                        cell.set_bg(PICKED);
+                        cell.set_bg(crate::theme::picked());
                     }
                 }
             }
         }
-        let (glyph, fg) = if on { (BOX_ON, green()) } else { (BOX_OFF, META_IN) };
+        let (glyph, fg) = if on { (BOX_ON, green()) } else { (BOX_OFF, crate::theme::meta_in()) };
         let y = h.rect.y + h.rect.height.saturating_sub(1) / 2;
         f.buffer_mut()[(area.x + 2, y)].set_symbol(glyph).set_fg(fg);
         // The one Space picks.
@@ -953,7 +950,7 @@ pub fn draw_pick(f: &mut Frame, app: &mut App, area: Rect) {
         for x in area.left()..area.right() {
             let cell = &mut f.buffer_mut()[(x, y)];
             if cell.bg == Color::Reset {
-                cell.set_bg(PICKED);
+                cell.set_bg(crate::theme::picked());
             }
         }
     }
@@ -966,17 +963,17 @@ pub fn draw_pick(f: &mut Frame, app: &mut App, area: Rect) {
 pub fn draw_select_bar(f: &mut Frame, app: &mut App, area: Rect) {
     let n = app.msg_menu.select.as_ref().map_or(0, |s| s.ids.len());
     let forward = app.msg_menu.select.as_ref().is_some_and(|s| s.forward);
-    let bg = Style::new().bg(DAY_PILL);
+    let bg = Style::new().bg(crate::theme::day_pill());
     let count = match n {
         1 => tr!("1 selected", "1 selecionada").to_string(),
         0 if forward => tr!("Select messages", "Selecionar mensagens").to_string(),
         _ if forward => tr!(format!("{n} items selected"), format!("{n} itens selecionados")),
         _ => tr!(format!("{n} selected"), format!("{n} selecionadas")),
     };
-    let trash = if n > 0 { bg.fg(TEXT) } else { bg.fg(META_IN) };
+    let trash = if n > 0 { bg.fg(crate::theme::text()) } else { bg.fg(crate::theme::meta_in()) };
     let w = area.width as usize;
     let used = 8 + count.width();
-    let mut mid = vec![Span::styled("   ", bg), Span::styled(CLOSE, bg.fg(TEXT)), Span::styled("    ", bg), Span::styled(count, bg.fg(TEXT))];
+    let mut mid = vec![Span::styled("   ", bg), Span::styled(CLOSE, bg.fg(crate::theme::text())), Span::styled("    ", bg), Span::styled(count, bg.fg(crate::theme::text()))];
     mid.push(Span::styled(" ".repeat(w.saturating_sub(used + 8)), bg));
     // Copy, beside it, as WhatsApp's bar has.
     mid.push(Span::styled(COPY, trash));
@@ -1005,9 +1002,9 @@ pub fn draw_edit_strip(f: &mut Frame, app: &mut App, area: Rect) {
         Line::from(vec![
             Span::styled(title.clone(), Style::new().fg(green()).add_modifier(Modifier::BOLD)),
             Span::raw(" ".repeat(w.saturating_sub(title.width() + 4))),
-            Span::styled(CLOSE, Style::new().fg(META_IN)),
+            Span::styled(CLOSE, Style::new().fg(crate::theme::meta_in())),
         ]),
-        Line::from(Span::styled(format!("      {}", truncate(&first, w.saturating_sub(10))), Style::new().fg(META_IN))),
+        Line::from(Span::styled(format!("      {}", truncate(&first, w.saturating_sub(10))), Style::new().fg(crate::theme::meta_in()))),
     ];
     f.render_widget(Paragraph::new(lines), area);
     app.msg_menu.edit_close = Rect::new(area.right().saturating_sub(5), area.y, 3, 1);
@@ -1044,9 +1041,9 @@ pub fn draw_reply(f: &mut Frame, app: &mut App, area: Rect) {
     app.msg_menu.reply_close = Rect::default();
     let w = area.width as usize;
     let Some((who, color, text)) = reply_view(app, w.saturating_sub(8)) else { return };
-    let bg = Style::new().bg(DAY_PILL);
+    let bg = Style::new().bg(crate::theme::day_pill());
     let close_row = text.len() / 2;
-    let rows = std::iter::once((who, bg.fg(color).add_modifier(Modifier::BOLD))).chain(text.into_iter().map(|l| (l, bg.fg(META_IN))));
+    let rows = std::iter::once((who, bg.fg(color).add_modifier(Modifier::BOLD))).chain(text.into_iter().map(|l| (l, bg.fg(crate::theme::meta_in()))));
     let lines: Vec<Line> = rows
         .enumerate()
         .map(|(i, (s, st))| {
@@ -1056,7 +1053,7 @@ pub fn draw_reply(f: &mut Frame, app: &mut App, area: Rect) {
                 Span::styled("▎ ", bg.fg(color)),
                 Span::styled(s.clone(), st),
                 Span::styled(" ".repeat(w.saturating_sub(5 + s.width())), bg),
-                Span::styled(close, bg.fg(META_IN)),
+                Span::styled(close, bg.fg(crate::theme::meta_in())),
                 Span::styled("  ", bg),
             ])
         })
@@ -1064,7 +1061,7 @@ pub fn draw_reply(f: &mut Frame, app: &mut App, area: Rect) {
     let h = lines.len();
     f.render_widget(Paragraph::new(lines), area);
     if app.picker.is_some() && w > 2 {
-        for (row, col, d) in box_corners(0, h, 0, w, DAY_PILL, TL | BL) {
+        for (row, col, d) in box_corners(0, h, 0, w, crate::theme::day_pill(), TL | BL) {
             draw_deco(f, app, d, area.x + col as u16, area.y + row as u16);
         }
     }
@@ -1117,18 +1114,18 @@ fn draw_popup(f: &mut Frame, app: &mut App) {
             if a == Act::Sep {
                 return separator(w);
             }
-            let row = if a == sel { Style::new().bg(MENU_HOVER) } else { Style::new().bg(MENU_BG) };
+            let row = if a == sel { Style::new().bg(crate::theme::menu_hover()) } else { Style::new().bg(crate::theme::menu_bg()) };
             let (icon, text) = label(a);
-            let fg = if a == Act::Delete { Color::Rgb(0xF1, 0x5C, 0x6D) } else { TEXT };
+            let fg = if a == Act::Delete { crate::theme::closed() } else { crate::theme::text() };
             let pad = (w as usize).saturating_sub(7 + text.width());
             Line::from(vec![
-                Span::styled(" ", Style::new().bg(MENU_BG)),
+                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
                 Span::styled("  ", row),
-                Span::styled(icon, row.fg(META_IN)),
+                Span::styled(icon, row.fg(crate::theme::meta_in())),
                 Span::styled("  ", row),
                 Span::styled(text, row.fg(fg)),
                 Span::styled(" ".repeat(pad), row),
-                Span::styled(" ", Style::new().bg(MENU_BG)),
+                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
             ])
         })
         .collect();
@@ -1160,19 +1157,19 @@ fn draw_dialog(f: &mut Frame, app: &mut App) {
     let h = 6u16.min(area.height);
     let x = area.x + area.width.saturating_sub(w) / 2;
     let rect = Rect::new(x, area.y + 1, w, h);
-    let bg = Style::new().bg(MENU_BG);
+    let bg = Style::new().bg(crate::theme::menu_bg());
     let blank = || Line::from(Span::styled(" ".repeat(w as usize), bg));
     let mut spans = vec![Span::styled(" ".repeat((w as usize).saturating_sub(row_w + 3)), bg)];
     let mut bx = rect.x + (w as u16).saturating_sub(row_w as u16 + 3);
     let y = rect.y + 4;
     for c in &choices {
         let lit = *c == cur;
-        let (fg, fill) = if lit { (Color::Rgb(0x11, 0x1B, 0x21), green()) } else { (green(), MENU_HOVER) };
+        let (fg, fill) = if lit { (crate::theme::on_accent(Color::Rgb(0x11, 0x1B, 0x21)), green()) } else { (green(), crate::theme::menu_hover()) };
         let text = Style::new().fg(fg).bg(fill).add_modifier(Modifier::BOLD);
         spans.extend([
-            Span::styled(CAP_L, Style::new().fg(fill).bg(MENU_BG)),
+            Span::styled(CAP_L, Style::new().fg(fill).bg(crate::theme::menu_bg())),
             Span::styled(format!(" {} ", choice_label(*c)), text),
-            Span::styled(CAP_R, Style::new().fg(fill).bg(MENU_BG)),
+            Span::styled(CAP_R, Style::new().fg(fill).bg(crate::theme::menu_bg())),
             Span::styled("  ", bg),
         ]);
         app.msg_menu.buttons.push((Rect::new(bx, y, btn_w(*c) as u16, 1), *c));
@@ -1183,7 +1180,7 @@ fn draw_dialog(f: &mut Frame, app: &mut App) {
     let lines = vec![
         Line::from(vec![
             Span::styled("   ", bg),
-            Span::styled(title, bg.fg(TEXT).add_modifier(Modifier::BOLD)),
+            Span::styled(title, bg.fg(crate::theme::text()).add_modifier(Modifier::BOLD)),
             Span::styled(" ".repeat(title_pad), bg),
         ]),
         blank(),
