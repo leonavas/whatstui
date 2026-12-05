@@ -1,0 +1,2599 @@
+diff --git a/README.md b/README.md
+index 57fa334..ce11aa9 100644
+--- a/README.md
++++ b/README.md
+@@ -209,6 +209,34 @@ photos, read receipts, whether Enter sends and the update check; they're kept
+ as `key = value` lines in `~/.config/whatstui/config` (`tray`,
+ `sidebar_avatars`, `read_receipts`, `enter_sends`, `auto_update`).
+ 
++## Colors
++
++[#colors](#colors)
++
++By default the interface keeps WhatsApp Web's dark colors, with the greens following your terminal's. To use your own, put a `[palette]` in `~/.config/whatstui/theme.toml` (or point `WHATSTUI_THEME` at a file, for one run: `WHATSTUI_THEME=~/light.toml whatstui`):
++
++```
++[palette]
++bg = "#dcddea"       # background (also the terminal's while whatstui runs)
++bg_alt = "#d5d7e7"   # popups
++surface = "#cfd2e4"  # selected row, bubbles of the others
++overlay = "#777d9a"  # rules and edges
++comment = "#414765"  # dates, shortcuts, placeholders
++subtext = "#414765"  # previews, time in bubbles
++fg = "#292b45"       # text
++red = "#a53c59"      # errors, closed
++orange = "#992c4b"
++yellow = "#755a1d"   # warnings
++green = "#39683a"
++cyan = "#286966"
++blue = "#4c59a3"     # unread counters, your bubbles' tint, links
++purple = "#805085"
++pink = "#70437a"     # members' names in groups
++accent = "#5058b1"   # the terminal's cursor
++```
++
++Only `bg` and `fg` are required; the rest default to shades of those. While whatstui runs, the terminal's own background, text and cursor colors are set to the palette (and put back on exit).
++
+ ## Omarchy plugin
+ 
+ ![WhatsApp in the Omarchy bar: badges, the hover preview and the menu](https://raw.githubusercontent.com/leonavas/omarchy-whatsapp-tui/master/preview.png)
+diff --git a/src/account.rs b/src/account.rs
+index 8addf3b..f725ec3 100644
+--- a/src/account.rs
++++ b/src/account.rs
+@@ -6,7 +6,7 @@ use crate::app::{App, Phase};
+ use crate::bridge::Profile;
+ use crate::config::{self, Opt};
+ use crate::update::{Note, State};
+-use crate::ui::{avatar_cells, dim, CAP_L, CAP_R, draw_avatar, phone, truncate, wrap, wrap_indexed, green, LINK_IN, TEXT};
++use crate::ui::{avatar_cells, dim, CAP_L, CAP_R, draw_avatar, phone, truncate, wrap, wrap_indexed, green};
+ use chrono::{Datelike, Days, Local, TimeZone};
+ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Margin, Position, Rect};
+@@ -24,8 +24,6 @@ const MENU_W: u16 = 40;
+ /// Rows the button takes at the foot of the sidebar, its top line included.
+ pub const BUTTON_H: u16 = 3;
+ const REPO: &str = "github.com/leonavas/whatstui";
+-/// Under a menu row whose submenu is open.
+-const OPENED: Color = Color::Indexed(236);
+ 
+ fn version() -> String {
+     format!("WhatsTUI v{}", env!("CARGO_PKG_VERSION"))
+@@ -902,13 +900,13 @@ pub fn button(f: &mut Frame, app: &mut App, area: Rect) {
+ /// The update button: its words and colours by where the update stands.
+ fn update_pill(app: &App) -> Option<Line<'static>> {
+     let (label, fg, bg) = match app.account.update.as_ref()? {
+-        State::Available { ver, .. } => (format!("↑ {ver}"), Color::Black, green()),
++        State::Available { ver, .. } => (format!("↑ {ver}"), crate::theme::on_accent(Color::Black), green()),
+         // Faded while it works: there is nothing to click.
+-        State::Downloading { pct: Some(p), .. } => (tr!(format!("downloading {p}%"), format!("baixando {p}%")), Color::DarkGray, Color::Indexed(236)),
+-        State::Downloading { .. } => (tr!("downloading…", "baixando…").into(), Color::DarkGray, Color::Indexed(236)),
+-        State::Downloaded { .. } => (tr!("↻ install", "↻ instalar").into(), Color::Black, green()),
+-        State::Installing { .. } => (tr!("installing…", "instalando…").into(), Color::DarkGray, Color::Indexed(236)),
+-        State::Installed(_) => (tr!("↻ restart", "↻ reiniciar").into(), Color::Black, green()),
++        State::Downloading { pct: Some(p), .. } => (tr!(format!("downloading {p}%"), format!("baixando {p}%")), crate::theme::comment(), crate::theme::opened()),
++        State::Downloading { .. } => (tr!("downloading…", "baixando…").into(), crate::theme::comment(), crate::theme::opened()),
++        State::Downloaded { .. } => (tr!("↻ install", "↻ instalar").into(), crate::theme::on_accent(Color::Black), green()),
++        State::Installing { .. } => (tr!("installing…", "instalando…").into(), crate::theme::comment(), crate::theme::opened()),
++        State::Installed(_) => (tr!("↻ restart", "↻ reiniciar").into(), crate::theme::on_accent(Color::Black), green()),
+     };
+     Some(Line::from(vec![
+         Span::styled(CAP_L, Style::new().fg(bg)),
+@@ -926,7 +924,7 @@ fn head(f: &mut Frame, app: &mut App, area: Rect, under: &str, room: u16) {
+         x += cols + 1;
+     }
+     let w = area.right().saturating_sub(x + 1);
+-    let name_style = if app.account.menu.is_some() { Style::new().fg(green()).bold() } else { Style::new().fg(TEXT).bold() };
++    let name_style = if app.account.menu.is_some() { Style::new().fg(green()).bold() } else { Style::new().fg(crate::theme::text()).bold() };
+     let lines = vec![
+         Line::from(Span::styled(truncate(&my_name(app), w.saturating_sub(room) as usize), name_style)),
+         Line::from(Span::styled(truncate(under, w as usize), dim())),
+@@ -1019,7 +1017,7 @@ fn draw_menu(f: &mut Frame, app: &mut App) {
+                 if *item == sel {
+                     sub_y = row.y;
+                     if sub.is_some() {
+-                        style = Style::new().bg(OPENED);
++                        style = Style::new().bg(crate::theme::opened());
+                     }
+                 }
+                 let right = if app.paused() { format!("{PAUSED} ›") } else { "›".into() };
+@@ -1038,7 +1036,7 @@ fn draw_menu(f: &mut Frame, app: &mut App) {
+             }
+             Item::About => padded(tr!("About WhatsTUI", "Sobre o WhatsTUI"), "", iw),
+             Item::Logout if confirm => {
+-                style = style.fg(Color::Yellow).bold();
++                style = style.fg(crate::theme::yellow()).bold();
+                 padded(tr!("Log out? Enter confirms", "Desconectar? Enter confirma"), "", iw)
+             }
+             _ => padded(tr!("Log out", "Desconectar"), "", iw),
+@@ -1075,7 +1073,7 @@ fn draw_sub(f: &mut Frame, app: &mut App, main: Rect, y: u16, sel: Item) {
+         let line = match item {
+             Some(Item::Sep) => Line::from("─".repeat(iw)).style(dim()),
+             None => {
+-                let style = if paused && n == 0 { Style::new().fg(Color::Yellow) } else { dim() };
++                let style = if paused && n == 0 { Style::new().fg(crate::theme::yellow()) } else { dim() };
+                 Line::from(padded(label, "", iw)).style(style)
+             }
+             Some(i) => {
+@@ -1153,7 +1151,7 @@ fn draw_about(f: &mut Frame, app: &mut App) {
+         Line::from("WhatsTUI").style(Style::new().fg(green()).bold()),
+         Line::from(tr!(format!("version {}", env!("CARGO_PKG_VERSION")), format!("versão {}", env!("CARGO_PKG_VERSION")))).style(dim()),
+         Line::default(),
+-        Line::from(REPO).style(Style::new().fg(LINK_IN).underlined()),
++        Line::from(REPO).style(Style::new().fg(crate::theme::link_in()).underlined()),
+         Line::default(),
+         Line::from(hint).style(dim()),
+     ];
+@@ -1261,7 +1259,7 @@ fn draw_profile(f: &mut Frame, app: &mut App) {
+         if edit.is_some() || a.saving.is_some() {
+             style = style.patch(dim());
+         } else if *act == Act::RemovePhoto && a.confirm_remove {
+-            style = style.fg(Color::Yellow).bold();
++            style = style.fg(crate::theme::yellow()).bold();
+         }
+         lines.push(Line::from(padded(label, key, iw)).style(style));
+     }
+diff --git a/src/attach.rs b/src/attach.rs
+index 643e036..5b4f9f0 100644
+--- a/src/attach.rs
++++ b/src/attach.rs
+@@ -5,7 +5,7 @@
+ //! (wl-paste, else xclip), as slick does.
+ 
+ use crate::app::{App, Focus, Phase};
+-use crate::ui::{box_corners, draw_deco, FIELD, META_IN, TEXT};
++use crate::ui::{box_corners, draw_deco};
+ use crate::Ev as AppEv;
+ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+ use image::DynamicImage;
+@@ -25,9 +25,6 @@ use unicode_width::UnicodeWidthStr;
+ 
+ /// A card: three rows inside a rounded border.
+ const CARD_ROWS: u16 = 5;
+-pub(crate) const MENU_BG: Color = Color::Rgb(0x23, 0x31, 0x38);
+-pub(crate) const MENU_HOVER: Color = Color::Rgb(0x18, 0x22, 0x29);
+-const CARD_EDGE: Color = Color::Rgb(0x55, 0x58, 0x58);
+ 
+ #[derive(Clone, Copy, PartialEq, Serialize, Deserialize, Debug)]
+ #[serde(rename_all = "lowercase")]
+@@ -70,10 +67,10 @@ impl Kind {
+ 
+     fn icon(self) -> (&'static str, Color) {
+         match self {
+-            Kind::Image => (PICKS[1].icon, PICKS[1].color),
+-            Kind::Video => ("\u{f03d}", PICKS[1].color),
+-            Kind::Audio => (PICKS[2].icon, PICKS[2].color),
+-            Kind::Document => (PICKS[0].icon, PICKS[0].color),
++            Kind::Image => (PICKS[1].icon, (PICKS[1].color)()),
++            Kind::Video => ("\u{f03d}", (PICKS[1].color)()),
++            Kind::Audio => (PICKS[2].icon, (PICKS[2].color)()),
++            Kind::Document => (PICKS[0].icon, (PICKS[0].color)()),
+         }
+     }
+ 
+@@ -116,7 +113,7 @@ struct Pick {
+     icon: &'static str,
+     /// In English and in Portuguese: `name` gives the one in use.
+     label: (&'static str, &'static str),
+-    color: Color,
++    color: fn() -> Color,
+     /// The chooser's filter; empty takes any file.
+     exts: &'static [&'static str],
+ }
+@@ -128,9 +125,9 @@ impl Pick {
+ }
+ 
+ const PICKS: [Pick; 3] = [
+-    Pick { icon: "\u{f15b}", label: ("Document", "Documento"), color: Color::Rgb(0x7F, 0x66, 0xFF), exts: &[] },
+-    Pick { icon: "\u{f03e}", label: ("Photos & videos", "Fotos e vídeos"), color: Color::Rgb(0x00, 0x7B, 0xFC), exts: &["jpg", "jpeg", "png", "webp", "mp4", "m4v", "3gp"] },
+-    Pick { icon: "\u{f025}", label: ("Audio", "Áudio"), color: Color::Rgb(0xFA, 0x65, 0x33), exts: &AUDIOS },
++    Pick { icon: "\u{f15b}", label: ("Document", "Documento"), color: crate::theme::pick_document, exts: &[] },
++    Pick { icon: "\u{f03e}", label: ("Photos & videos", "Fotos e vídeos"), color: crate::theme::pick_media, exts: &["jpg", "jpeg", "png", "webp", "mp4", "m4v", "3gp"] },
++    Pick { icon: "\u{f025}", label: ("Audio", "Áudio"), color: crate::theme::pick_audio, exts: &AUDIOS },
+ ];
+ 
+ #[derive(Default)]
+@@ -421,7 +418,7 @@ pub fn draw_strip(f: &mut Frame, app: &mut App, area: Rect) {
+         .map(|a| (a.key.clone(), a.name.clone(), a.size, a.kind, a.thumb.as_ref().map(|t| (t.width(), t.height()))))
+         .collect();
+     let inner_rows = CARD_ROWS - 2;
+-    let field = Style::new().bg(FIELD);
++    let field = Style::new().bg(crate::theme::field());
+     let mut x = area.x;
+     for (i, (key, name, bytes, kind, dims)) in cards.iter().enumerate() {
+         let picture = dims.filter(|_| pictures);
+@@ -434,11 +431,11 @@ pub fn draw_strip(f: &mut Frame, app: &mut App, area: Rect) {
+             let more = format!("+{}", cards.len() - i);
+             let w = more.width() as u16;
+             if x + w <= area.right() {
+-                f.render_widget(Paragraph::new(more).style(Style::new().fg(META_IN).bg(FIELD)), Rect::new(x, area.y + CARD_ROWS / 2, w, 1));
++                f.render_widget(Paragraph::new(more).style(Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field())), Rect::new(x, area.y + CARD_ROWS / 2, w, 1));
+             }
+             break;
+         }
+-        let block = Block::bordered().border_type(BorderType::Rounded).border_style(Style::new().fg(CARD_EDGE)).style(field);
++        let block = Block::bordered().border_type(BorderType::Rounded).border_style(Style::new().fg(crate::theme::card_edge())).style(field);
+         let inside = block.inner(card);
+         f.render_widget(block, card);
+         if picture.is_some() {
+@@ -459,14 +456,14 @@ pub fn draw_strip(f: &mut Frame, app: &mut App, area: Rect) {
+             let (icon, color) = kind.icon();
+             let w = inside.width as usize;
+             let lines = vec![
+-                Line::from(vec![Span::styled(format!("{icon} "), Style::new().fg(color)), Span::styled(kind.label(), Style::new().fg(META_IN))]),
+-                Line::from(cut(name, w)).fg(TEXT),
+-                Line::from(size(*bytes)).fg(META_IN),
++                Line::from(vec![Span::styled(format!("{icon} "), Style::new().fg(color)), Span::styled(kind.label(), Style::new().fg(crate::theme::meta_in()))]),
++                Line::from(cut(name, w)).fg(crate::theme::text()),
++                Line::from(size(*bytes)).fg(crate::theme::meta_in()),
+             ];
+             f.render_widget(Paragraph::new(lines).style(field), inside);
+         }
+         let close = Rect::new(card.right() - 4, card.y, 3, 1);
+-        f.render_widget(Paragraph::new(" ✕ ").style(Style::new().fg(TEXT).bg(FIELD).bold()), close);
++        f.render_widget(Paragraph::new(" ✕ ").style(Style::new().fg(crate::theme::text()).bg(crate::theme::field()).bold()), close);
+         app.attach.close.push((close, key.clone()));
+         x = card.right() + 1;
+     }
+@@ -486,20 +483,20 @@ pub fn draw_menu(f: &mut Frame, app: &mut App) {
+     };
+     let x = btn.x.saturating_sub(1);
+     let rounded = app.picker.is_some();
+-    let bg = Style::new().bg(MENU_BG);
++    let bg = Style::new().bg(crate::theme::menu_bg());
+     // The corner cells stay bare: the pictures round them.
+     let edge = if rounded { Style::new() } else { bg };
+     let blank = Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(w as usize - 2), bg), Span::styled(" ", edge)]);
+     let mut lines = vec![blank.clone()];
+     for (i, p) in PICKS.iter().enumerate() {
+-        let row = if i == sel { Style::new().bg(MENU_HOVER) } else { bg };
++        let row = if i == sel { Style::new().bg(crate::theme::menu_hover()) } else { bg };
+         let pad = w as usize - 8 - p.name().width();
+         lines.push(Line::from(vec![
+             Span::styled(" ", bg),
+             Span::styled("  ", row),
+-            Span::styled(p.icon, row.fg(p.color)),
++            Span::styled(p.icon, row.fg((p.color)())),
+             Span::styled("  ", row),
+-            Span::styled(p.name(), row.fg(TEXT)),
++            Span::styled(p.name(), row.fg(crate::theme::text())),
+             Span::styled(" ".repeat(pad + 1), row),
+             Span::styled(" ", bg),
+         ]));
+@@ -510,7 +507,7 @@ pub fn draw_menu(f: &mut Frame, app: &mut App) {
+     app.attach.menu_area = area;
+     f.render_widget(Paragraph::new(lines), area);
+     if rounded {
+-        for (row, col, d) in box_corners(0, h as usize, 0, w as usize, MENU_BG, 0) {
++        for (row, col, d) in box_corners(0, h as usize, 0, w as usize, crate::theme::menu_bg(), 0) {
+             draw_deco(f, app, d, x + col as u16, y + row as u16);
+         }
+     }
+@@ -603,7 +600,7 @@ fn choose(p: &Pick) -> Result<Vec<PathBuf>, String> {
+ /// One file through the same chooser (your profile photo), `label` already
+ /// in the language in use; None when it's cancelled.
+ pub(crate) fn choose_one(label: &'static str, exts: &'static [&'static str]) -> Result<Option<PathBuf>, String> {
+-    choose(&Pick { icon: "", label: (label, label), color: Color::Reset, exts }).map(|v| v.into_iter().next())
++    choose(&Pick { icon: "", label: (label, label), color: crate::theme::pick_none, exts }).map(|v| v.into_iter().next())
+ }
+ 
+ // ---- the clipboard ---------------------------------------------------------
+@@ -649,7 +646,7 @@ fn read_clipboard() -> Result<Clip, String> {
+         a.name = format!("{}.{}", tr!("image", "imagem"), to.extension().unwrap_or_default().to_string_lossy());
+         return Ok(Clip::Files(vec![a]));
+     }
+-    let text = types.lines().any(|l| l.starts_with("text/") || matches!(l.trim(), "UTF8_STRING" | "STRING" | "TEXT"));
++    let text = types.lines().any(|l| l.starts_with("text/") || matches!(l.trim(), "UTF8_STRING" | "STRING" | "crate::theme::text()"));
+     if !text {
+         return Ok(Clip::Empty);
+     }
+diff --git a/src/chatmenu.rs b/src/chatmenu.rs
+index 02ac2c9..e2a1aa5 100644
+--- a/src/chatmenu.rs
++++ b/src/chatmenu.rs
+@@ -5,12 +5,11 @@
+ //! follow.
+ 
+ use crate::app::{App, Focus};
+-use crate::attach::{MENU_BG, MENU_HOVER};
+ use crate::bridge::Chat;
+-use crate::ui::{box_corners, draw_deco, META_IN, TEXT};
++use crate::ui::{box_corners, draw_deco};
+ use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+-use ratatui::style::{Color, Style};
++use ratatui::style::Style;
+ use ratatui::text::{Line, Span};
+ use ratatui::widgets::{Clear, Paragraph};
+ use ratatui::Frame;
+@@ -364,8 +363,8 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+         .iter()
+         .map(|&(a, icon, text, more)| {
+             let row = match (a == sel, a == Act::Mute && sub.is_some()) {
+-                (true, _) | (_, true) => Style::new().bg(MENU_HOVER),
+-                _ => Style::new().bg(MENU_BG),
++                (true, _) | (_, true) => Style::new().bg(crate::theme::menu_hover()),
++                _ => Style::new().bg(crate::theme::menu_bg()),
+             };
+             if a == Act::Mute {
+                 sub_y = Some(area.y + 1 + items.iter().position(|x| *x == a).unwrap_or(0) as u16);
+@@ -373,18 +372,18 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+             if a == Act::Sep {
+                 return separator(w);
+             }
+-            let fg = if confirm && a == sel { Color::Yellow } else { TEXT };
++            let fg = if confirm && a == sel { crate::theme::yellow() } else { crate::theme::text() };
+             let pad = (w as usize).saturating_sub(8 + text.width() + more.width());
+             Line::from(vec![
+-                Span::styled(" ", Style::new().bg(MENU_BG)),
++                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
+                 Span::styled("  ", row),
+-                Span::styled(icon, row.fg(META_IN)),
++                Span::styled(icon, row.fg(crate::theme::meta_in())),
+                 Span::styled("  ", row),
+                 Span::styled(text, row.fg(fg)),
+                 Span::styled(" ".repeat(pad), row),
+-                Span::styled(more, row.fg(META_IN)),
++                Span::styled(more, row.fg(crate::theme::meta_in())),
+                 Span::styled(" ", row),
+-                Span::styled(" ", Style::new().bg(MENU_BG)),
++                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
+             ])
+         })
+         .collect();
+@@ -411,14 +410,14 @@ fn draw_sub(f: &mut Frame, app: &mut App, main: Rect, row_y: u16, sel: usize) {
+     let lines: Vec<Line> = (0..MUTES.len())
+         .map(|i| {
+             let text = mute_label(i);
+-            let row = if i == sel { Style::new().bg(MENU_HOVER) } else { Style::new().bg(MENU_BG) };
++            let row = if i == sel { Style::new().bg(crate::theme::menu_hover()) } else { Style::new().bg(crate::theme::menu_bg()) };
+             let pad = (w as usize).saturating_sub(4 + text.width());
+             Line::from(vec![
+-                Span::styled(" ", Style::new().bg(MENU_BG)),
++                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
+                 Span::styled("  ", row),
+-                Span::styled(text, row.fg(TEXT)),
++                Span::styled(text, row.fg(crate::theme::text())),
+                 Span::styled(" ".repeat(pad), row),
+-                Span::styled(" ", Style::new().bg(MENU_BG)),
++                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
+             ])
+         })
+         .collect();
+@@ -430,8 +429,8 @@ fn draw_sub(f: &mut Frame, app: &mut App, main: Rect, row_y: u16, sel: usize) {
+ }
+ 
+ pub(crate) fn separator(w: u16) -> Line<'static> {
+-    let bg = Style::new().bg(MENU_BG);
+-    Line::from(vec![Span::styled("  ", bg), Span::styled("─".repeat((w as usize).saturating_sub(4)), bg.fg(Color::DarkGray)), Span::styled("  ", bg)])
++    let bg = Style::new().bg(crate::theme::menu_bg());
++    Line::from(vec![Span::styled("  ", bg), Span::styled("─".repeat((w as usize).saturating_sub(4)), bg.fg(crate::theme::comment())), Span::styled("  ", bg)])
+ }
+ 
+ /// `lines` in a box of the menu color, a blank row over and under them, its
+@@ -439,7 +438,7 @@ pub(crate) fn separator(w: u16) -> Line<'static> {
+ pub(crate) fn boxed(f: &mut Frame, app: &mut App, area: Rect, lines: Vec<Line<'static>>) {
+     let w = area.width as usize;
+     let rounded = app.picker.is_some();
+-    let bg = Style::new().bg(MENU_BG);
++    let bg = Style::new().bg(crate::theme::menu_bg());
+     // The corner cells stay bare: the pictures round them.
+     let edge = if rounded { Style::new() } else { bg };
+     let blank = Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(w.saturating_sub(2)), bg), Span::styled(" ", edge)]);
+@@ -449,7 +448,7 @@ pub(crate) fn boxed(f: &mut Frame, app: &mut App, area: Rect, lines: Vec<Line<'s
+     f.render_widget(Clear, area);
+     f.render_widget(Paragraph::new(all), area);
+     if rounded && area.width > 1 && area.height > 1 {
+-        for (row, col, d) in box_corners(0, area.height as usize, 0, w, MENU_BG, 0) {
++        for (row, col, d) in box_corners(0, area.height as usize, 0, w, crate::theme::menu_bg(), 0) {
+             draw_deco(f, app, d, area.x + col as u16, area.y + row as u16);
+         }
+     }
+diff --git a/src/divider.rs b/src/divider.rs
+index dacc8be..ef62ddb 100644
+--- a/src/divider.rs
++++ b/src/divider.rs
+@@ -5,7 +5,7 @@
+ 
+ use crate::app::{App, Focus, Item};
+ use crate::config;
+-use crate::ui::{avatar_cells, avatar_picture, dim, display_name, draw_avatar, draw_deco, green, name_color, phone, rgb, truncate, Deco, CAP_L, CAP_R, FIELD, META_IN, SEARCH, SELECTED, TEXT};
++use crate::ui::{avatar_cells, avatar_picture, dim, display_name, draw_avatar, draw_deco, green, name_color, phone, rgb, truncate, Deco, CAP_L, CAP_R, SEARCH};
+ use image::{DynamicImage, RgbaImage};
+ use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+@@ -170,7 +170,7 @@ pub(crate) fn face(f: &mut Frame, app: &mut App, jid: Option<&str>, name: &str,
+     match jid.filter(|_| avatar_cells(app).is_some() && app.settings.on(config::PHOTOS)) {
+         Some(jid) => draw_avatar(f, app, jid, group, Rect::new(x, y, w, 2)),
+         None => {
+-            let color = jid.map_or(TEXT, name_color);
++            let color = jid.map_or(crate::theme::text(), name_color);
+             let r = Rect::new(x, y, w, 1).intersection(f.area());
+             f.render_widget(Paragraph::new(Span::styled(initials(name), Style::new().fg(color).bold())), r);
+         }
+@@ -197,7 +197,7 @@ fn mark(unread: u32, marked: bool, muted: bool) -> Option<Mark> {
+         n if n > 99 => "99+".into(),
+         n => n.to_string(),
+     };
+-    Some((n, if muted { META_IN } else { green() }))
++    Some((n, if muted { crate::theme::meta_in() } else { green() }))
+ }
+ 
+ /// The picture with the unread count over its top-right, as WhatsApp's
+@@ -246,7 +246,7 @@ fn archive_face(f: &mut Frame, app: &mut App, n: u32, x: u16, y: u16, up: bool)
+         let mut img = RgbaImage::new((w as u32 + 1) * cw, rows as u32 * ch);
+         // In its cell as `centered` puts the text one, its ink as tall as Ghostty draws it.
+         let (cx, cy) = (((w - 1) / 2) as f32 * cw as f32, (up as u32 * ch) as f32 + ch as f32 / 2.0);
+-        let Some(ink) = crate::badge::icon(&mut img, crate::chatmenu::ARCHIVE.chars().next().unwrap_or(' '), rgb(META_IN), cx, cy, 0.65 * ch as f32, 2.0 * cw as f32) else { return false };
++        let Some(ink) = crate::badge::icon(&mut img, crate::chatmenu::ARCHIVE.chars().next().unwrap_or(' '), rgb(crate::theme::meta_in()), cx, cy, 0.65 * ch as f32, 2.0 * cw as f32) else { return false };
+         if let Some(label) = &label {
+             crate::badge::stamp(&mut img, label, rgb(green()), (ink[2] + 0.04 * d, ink[1]), d * 17.0 / 51.0, 0.043 * d);
+         }
+@@ -264,9 +264,9 @@ fn archive_face(f: &mut Frame, app: &mut App, n: u32, x: u16, y: u16, up: bool)
+ fn badge(unread: u32, muted: bool, typing: bool) -> Vec<Span<'static>> {
+     if unread > 0 {
+         let n = if unread > 9 { "9+".to_string() } else { unread.to_string() };
+-        let bg = if muted { META_IN } else { green() };
++        let bg = if muted { crate::theme::meta_in() } else { green() };
+         let pad = " ".repeat(2 - n.width());
+-        return vec![Span::styled(n, Style::new().fg(Color::Black).bg(bg).bold()), Span::raw(pad)];
++        return vec![Span::styled(n, Style::new().fg(crate::theme::on_accent(Color::Black)).bg(bg).bold()), Span::raw(pad)];
+     }
+     if typing {
+         return vec![Span::styled("… ", Style::new().fg(green()))];
+@@ -294,9 +294,9 @@ pub fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
+     let btn = Rect::new(area.x + 1 + area.width.saturating_sub(2 + btn_w) / 2, area.y, btn_w, 1).intersection(area);
+     app.search_area = btn;
+     let pill = Line::from(vec![
+-        Span::styled(CAP_L, Style::new().fg(FIELD)),
+-        Span::styled(icon, Style::new().fg(META_IN).bg(FIELD)),
+-        Span::styled(CAP_R, Style::new().fg(FIELD)),
++        Span::styled(CAP_L, Style::new().fg(crate::theme::field())),
++        Span::styled(icon, Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field())),
++        Span::styled(CAP_R, Style::new().fg(crate::theme::field())),
+     ]);
+     f.render_widget(Paragraph::new(pill), btn);
+ 
+@@ -360,19 +360,19 @@ pub fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
+             Item::Number(n) => faces.push((y, Some(n.jid.clone()), phone(&n.jid), false, None)),
+             Item::Archived => {
+                 let n = app.chats.iter().filter(|c| c.archived && c.unread > 0).count() as u32;
+-                first.extend(centered(crate::chatmenu::ARCHIVE, Style::new().fg(META_IN), w));
++                first.extend(centered(crate::chatmenu::ARCHIVE, Style::new().fg(crate::theme::meta_in()), w));
+                 if pics {
+                     archive = Some((y, n));
+                 } else {
+                     first.extend(badge(n, false, false));
+                 }
+             }
+-            Item::Back => first.extend(centered("←", Style::new().fg(TEXT).bold(), w)),
++            Item::Back => first.extend(centered("←", Style::new().fg(crate::theme::text()).bold(), w)),
+             Item::Header(_) => first.push(Span::styled("─".repeat(w as usize), dim())),
+-            Item::Message(_) => first.extend(centered("•", Style::new().fg(META_IN), w)),
++            Item::Message(_) => first.extend(centered("•", Style::new().fg(crate::theme::meta_in()), w)),
+             Item::Info(_) => {}
+         }
+-        let bg = if on { Style::new().bg(SELECTED) } else { Style::new() };
++        let bg = if on { Style::new().bg(crate::theme::selected()) } else { Style::new() };
+         let used: usize = first.iter().map(|s| s.content.width()).sum();
+         first.push(Span::raw(" ".repeat(width.saturating_sub(used))));
+         lines.push(Line::from(first).style(bg));
+@@ -395,10 +395,10 @@ pub fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
+         for x in x0..x0 + cols {
+             f.buffer_mut()[(x, below)].set_bg(Color::Reset);
+         }
+-        draw_deco(f, app, Deco::Edge(true, cols, SELECTED), x0, below);
++        draw_deco(f, app, Deco::Edge(true, cols, crate::theme::selected()), x0, below);
+         let blank = |f: &mut Frame, y: u16| (x0..x0 + cols).all(|x| f.buffer_mut()[(x, y)].symbol() == " ");
+         if top > inner.y && blank(f, top - 1) {
+-            draw_deco(f, app, Deco::Edge(false, cols, SELECTED), x0, top - 1);
++            draw_deco(f, app, Deco::Edge(false, cols, crate::theme::selected()), x0, top - 1);
+         }
+     }
+     for (y, jid, name, group, mark) in faces {
+@@ -434,9 +434,9 @@ pub fn draw_tip(f: &mut Frame, app: &mut App) {
+     let label = truncate(&label, (screen.right().saturating_sub(x + 4) as usize).min(40));
+     let rect = Rect::new(x, r.y, label.width() as u16 + 4, 1).intersection(screen);
+     let line = Line::from(vec![
+-        Span::styled(CAP_L, Style::new().fg(FIELD)),
+-        Span::styled(format!(" {label} "), Style::new().fg(TEXT).bg(FIELD)),
+-        Span::styled(CAP_R, Style::new().fg(FIELD)),
++        Span::styled(CAP_L, Style::new().fg(crate::theme::field())),
++        Span::styled(format!(" {label} "), Style::new().fg(crate::theme::text()).bg(crate::theme::field())),
++        Span::styled(CAP_R, Style::new().fg(crate::theme::field())),
+     ]);
+     f.render_widget(Clear, rect);
+     f.render_widget(Paragraph::new(line), rect);
+diff --git a/src/emoji.rs b/src/emoji.rs
+index 1e54ce0..bc17e2f 100644
+--- a/src/emoji.rs
++++ b/src/emoji.rs
+@@ -3,10 +3,10 @@
+ //! `emojis` crate) and by their Portuguese ones (CLDR's, in emoji_pt.txt).
+ 
+ use crate::app::{App, Focus};
+-use crate::ui::{box_corners, draw_deco, DAY_PILL, META_IN};
++use crate::ui::{box_corners, draw_deco};
+ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+-use ratatui::style::{Color, Style};
++use ratatui::style::Style;
+ use ratatui::text::{Line, Span};
+ use ratatui::widgets::Paragraph;
+ use ratatui::Frame;
+@@ -19,8 +19,6 @@ use unicode_width::UnicodeWidthStr;
+ const LIMIT: usize = 30;
+ /// The selected emoji's name, at the box's right end, cut at this.
+ const NAME_W: usize = 24;
+-/// Around the selected emoji.
+-const RING: Color = Color::Rgb(0xD1, 0xD7, 0xDB);
+ /// WhatsApp's most used first, among matches equally good.
+ const FREQUENT: [&str; 40] = [
+     "❤", "😂", "👍", "🙏", "😍", "😊", "🥰", "😘", "🔥", "🎉", "😭", "🤣", "😅", "😁", "👏", "💪", "😉", "🤔", "😢", "😎",
+@@ -268,10 +266,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     let w = 3 * k + 3 + extra;
+ 
+     let rounded = app.picker.is_some();
+-    let bg = Style::new().bg(DAY_PILL);
++    let bg = Style::new().bg(crate::theme::day_pill());
+     // The corner cells stay bare: the pictures round them.
+     let edge = if rounded { Style::new() } else { bg };
+-    let ring = Style::new().fg(RING).bg(DAY_PILL);
++    let ring = Style::new().fg(crate::theme::ring()).bg(crate::theme::day_pill());
+     let s = p.sel - p.off;
+     let mut rows: [Vec<Span>; 3] = [vec![Span::styled(" ", edge)], vec![Span::styled(" ", bg)], vec![Span::styled(" ", edge)]];
+     for b in 0..=k {
+@@ -296,7 +294,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+         let name = truncate(p.hits[p.sel].1, name_w);
+         let pad = extra - name.width();
+         rows[0].push(Span::styled(" ".repeat(extra), bg));
+-        rows[1].push(Span::styled(format!("  {name}"), Style::new().fg(META_IN).bg(DAY_PILL)));
++        rows[1].push(Span::styled(format!("  {name}"), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill())));
+         rows[1].push(Span::styled(" ".repeat(pad - 2), bg));
+         rows[2].push(Span::styled(" ".repeat(extra), bg));
+     }
+@@ -309,7 +307,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     p.slots = (0..k).map(|j| (Rect::new(x + 1 + 3 * j as u16, y, 3, 3), p.off + j)).collect();
+     f.render_widget(Paragraph::new(rows.map(Line::from).to_vec()), area);
+     if rounded {
+-        for (row, col, d) in box_corners(0, 3, 0, w, DAY_PILL, 0) {
++        for (row, col, d) in box_corners(0, 3, 0, w, crate::theme::day_pill(), 0) {
+             draw_deco(f, app, d, x + col as u16, y + row as u16);
+         }
+     }
+diff --git a/src/emoji_panel.rs b/src/emoji_panel.rs
+index 6ed018d..7b05186 100644
+--- a/src/emoji_panel.rs
++++ b/src/emoji_panel.rs
+@@ -3,11 +3,11 @@
+ //! first. The smiley in the message box or Alt+E opens it.
+ 
+ use crate::app::{App, Focus};
+-use crate::ui::{box_corners, draw_deco, CAP_L, CAP_R, DAY_PILL, FIELD, green, META_IN, SEARCH, TEXT};
++use crate::ui::{box_corners, draw_deco, CAP_L, CAP_R, green, SEARCH};
+ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+ use emojis::{Emoji, Group, UnicodeVersion};
+ use ratatui::layout::{Position, Rect};
+-use ratatui::style::{Color, Style};
++use ratatui::style::Style;
+ use ratatui::text::{Line, Span};
+ use ratatui::widgets::{Clear, Paragraph};
+ use ratatui::Frame;
+@@ -31,10 +31,6 @@ const CELL: u16 = 4;
+ const HEIGHT: u16 = 18;
+ const MIN_W: u16 = 42;
+ const MAX_RECENT: usize = 32;
+-/// Under the highlighted emoji.
+-const HOVER: Color = Color::Rgb(0x3B, 0x3D, 0x3D);
+-/// The line the current tab's green sits on.
+-const RULE: Color = Color::Rgb(0x2E, 0x2F, 0x2F);
+ 
+ #[derive(Default)]
+ pub struct Panel {
+@@ -410,7 +406,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     let cur = if p.query.is_empty() { current_tab(&rows, top, max_top) } else { None };
+ 
+     let rounded = app.picker.is_some();
+-    let bg = Style::new().bg(DAY_PILL);
++    let bg = Style::new().bg(crate::theme::day_pill());
+     let edge = if rounded { Style::new() } else { bg };
+     let blank = |edge: Style| Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(w as usize - 2), bg), Span::styled(" ", edge)]);
+     let mut lines = vec![blank(edge)];
+@@ -426,10 +422,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+         let mid = s + (e - s - 1) / 2;
+         let on = cur == Some(i);
+         tabs.push(Span::styled(" ".repeat(mid - x), bg));
+-        tabs.push(Span::styled(*icon, Style::new().fg(if on { TEXT } else { META_IN }).bg(DAY_PILL)));
++        tabs.push(Span::styled(*icon, Style::new().fg(if on { crate::theme::text() } else { crate::theme::meta_in() }).bg(crate::theme::day_pill())));
+         x = mid + 1;
+-        let (c, fg) = if on { ("━", green()) } else { ("─", RULE) };
+-        rule.push(Span::styled(c.repeat(e - s), Style::new().fg(fg).bg(DAY_PILL)));
++        let (c, fg) = if on { ("━", green()) } else { ("─", crate::theme::panel_rule()) };
++        rule.push(Span::styled(c.repeat(e - s), Style::new().fg(fg).bg(crate::theme::day_pill())));
+         tab_rects.push(Rect::new(area.x + 2 + s as u16, area.y + 1, (e - s) as u16, 2));
+     }
+     tabs.push(Span::styled(" ".repeat(iw - x + 2), bg));
+@@ -439,10 +435,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     lines.push(blank(bg));
+ 
+     // The search, a pill; what's typed shows its end.
+-    let field = Style::new().fg(TEXT).bg(FIELD);
++    let field = Style::new().fg(crate::theme::text()).bg(crate::theme::field());
+     let room = iw.saturating_sub(7);
+     let (text, style) = if p.query.is_empty() {
+-        (tr!("Search emoji", "Pesquisar emoji").to_string(), Style::new().fg(META_IN).bg(FIELD))
++        (tr!("Search emoji", "Pesquisar emoji").to_string(), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field()))
+     } else {
+         let mut t: Vec<&str> = p.query.graphemes(true).collect();
+         while t.concat().width() > room {
+@@ -453,11 +449,11 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     let text_w = text.width().min(room);
+     lines.push(Line::from(vec![
+         Span::styled("  ", bg),
+-        Span::styled(CAP_L, Style::new().fg(FIELD).bg(DAY_PILL)),
+-        Span::styled(format!(" {SEARCH}  "), Style::new().fg(META_IN).bg(FIELD)),
++        Span::styled(CAP_L, Style::new().fg(crate::theme::field()).bg(crate::theme::day_pill())),
++        Span::styled(format!(" {SEARCH}  "), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field())),
+         Span::styled(text, style),
+         Span::styled(" ".repeat(room - text_w + 1), field),
+-        Span::styled(CAP_R, Style::new().fg(FIELD).bg(DAY_PILL)),
++        Span::styled(CAP_R, Style::new().fg(crate::theme::field()).bg(crate::theme::day_pill())),
+         Span::styled("  ", bg),
+     ]));
+     let caret = Position::new(area.x + 7 + if p.query.is_empty() { 0 } else { text_w as u16 }, area.y + 4);
+@@ -472,15 +468,15 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+         let mut spans = vec![Span::styled(" ".repeat(lead), bg)];
+         let mut used = lead;
+         if let Some(t) = r.title {
+-            spans.push(Span::styled(t, Style::new().fg(META_IN).bg(DAY_PILL)));
++            spans.push(Span::styled(t, Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill())));
+             used += t.width();
+         }
+         for (j, e) in r.items.iter().enumerate() {
+             let i = r.start + j;
+             let pad = " ".repeat(2usize.saturating_sub(e.width()));
+             if i == p.sel {
+-                let cap = Style::new().fg(HOVER).bg(DAY_PILL);
+-                spans.extend([Span::styled(CAP_L, cap), Span::styled(*e, Style::new().bg(HOVER)), Span::styled(pad, Style::new().bg(HOVER)), Span::styled(CAP_R, cap)]);
++                let cap = Style::new().fg(crate::theme::hover()).bg(crate::theme::day_pill());
++                spans.extend([Span::styled(CAP_L, cap), Span::styled(*e, Style::new().bg(crate::theme::hover())), Span::styled(pad, Style::new().bg(crate::theme::hover())), Span::styled(CAP_R, cap)]);
+             } else {
+                 spans.extend([Span::styled(" ", bg), Span::styled(*e, bg), Span::styled(pad, bg), Span::styled(" ", bg)]);
+             }
+@@ -491,7 +487,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+         lines.push(Line::from(spans));
+     }
+     if total == 0 {
+-        lines.push(Line::from(Span::styled(format!("{}{}", " ".repeat(lead), tr!("No emoji found", "Nenhum emoji encontrado")), Style::new().fg(META_IN).bg(DAY_PILL))));
++        lines.push(Line::from(Span::styled(format!("{}{}", " ".repeat(lead), tr!("No emoji found", "Nenhum emoji encontrado")), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill()))));
+     }
+     while lines.len() < h as usize - 1 {
+         lines.push(blank(bg));
+@@ -507,7 +503,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     f.render_widget(Paragraph::new(lines), area);
+     f.set_cursor_position(caret);
+     if rounded {
+-        for (row, col, d) in box_corners(0, h as usize, 0, w as usize, DAY_PILL, 0) {
++        for (row, col, d) in box_corners(0, h as usize, 0, w as usize, crate::theme::day_pill(), 0) {
+             draw_deco(f, app, d, area.x + col as u16, area.y + row as u16);
+         }
+     }
+diff --git a/src/forward.rs b/src/forward.rs
+index 680a4b7..100f850 100644
+--- a/src/forward.rs
++++ b/src/forward.rs
+@@ -4,11 +4,10 @@
+ //! to all of them.
+ 
+ use crate::app::{App, Phase};
+-use crate::attach::{MENU_BG, MENU_HOVER};
+ use crate::bridge::Chat;
+ use crate::chatmenu::boxed;
+ use crate::msgmenu::{BOX_OFF, BOX_ON};
+-use crate::ui::{avatar_cells, dim, display_name, draw_avatar, green, phone, truncate, CAP_L, CAP_R, FIELD, META_IN, SEARCH, TEXT};
++use crate::ui::{avatar_cells, dim, display_name, draw_avatar, green, phone, truncate, CAP_L, CAP_R, SEARCH};
+ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+ use ratatui::style::{Color, Modifier, Style};
+@@ -265,39 +264,39 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     // Inside the blank rows boxed adds over and under.
+     let n = h.saturating_sub(2);
+     let y0 = rect.y + 1;
+-    let base = Style::new().bg(MENU_BG);
++    let base = Style::new().bg(crate::theme::menu_bg());
+     let mut lines: Vec<Line<'static>> = Vec::new();
+ 
+     lines.push(row(
+-        vec![Span::raw("  "), Span::styled(CLOSE, base.fg(META_IN)), Span::raw("   "), Span::styled(tr!("Forward messages to", "Encaminhar mensagens para"), base.fg(TEXT).add_modifier(Modifier::BOLD))],
++        vec![Span::raw("  "), Span::styled(CLOSE, base.fg(crate::theme::meta_in())), Span::raw("   "), Span::styled(tr!("Forward messages to", "Encaminhar mensagens para"), base.fg(crate::theme::text()).add_modifier(Modifier::BOLD))],
+         w,
+-        MENU_BG,
++        crate::theme::menu_bg(),
+     ));
+-    lines.push(row(Vec::new(), w, MENU_BG));
++    lines.push(row(Vec::new(), w, crate::theme::menu_bg()));
+ 
+     // The search, a pill across, always with the keys.
+-    let field = Style::new().bg(FIELD);
++    let field = Style::new().bg(crate::theme::field());
+     let room = (w as usize).saturating_sub(4 + 2 + 4 + 1);
+-    let (text, fg) = if query.is_empty() { (tr!("Search name or number", "Pesquisar nome ou número").to_string(), META_IN) } else { (query.clone(), TEXT) };
++    let (text, fg) = if query.is_empty() { (tr!("Search name or number", "Pesquisar nome ou número").to_string(), crate::theme::meta_in()) } else { (query.clone(), crate::theme::text()) };
+     let text = truncate(&text, room);
+     let pad = room.saturating_sub(text.width()) + 1;
+     lines.push(row(
+         vec![
+             Span::raw("  "),
+-            Span::styled(CAP_L, base.fg(FIELD)),
++            Span::styled(CAP_L, base.fg(crate::theme::field())),
+             Span::styled(format!(" {SEARCH}  "), field.fg(green())),
+             Span::styled(text, field.fg(fg)),
+             Span::styled(" ".repeat(pad), field),
+-            Span::styled(CAP_R, base.fg(FIELD)),
++            Span::styled(CAP_R, base.fg(crate::theme::field())),
+         ],
+         w,
+-        MENU_BG,
++        crate::theme::menu_bg(),
+     ));
+     let caret = rect.x + 3 + 4 + query.width().min(room) as u16;
+-    lines.push(row(Vec::new(), w, MENU_BG));
++    lines.push(row(Vec::new(), w, crate::theme::menu_bg()));
+     let header = if targets.is_empty() { tr!("No chats found", "Nenhuma conversa encontrada") } else { tr!("Recent chats", "Conversas recentes") };
+-    lines.push(row(vec![Span::styled(format!("  {header}"), base.fg(META_IN))], w, MENU_BG));
+-    lines.push(row(Vec::new(), w, MENU_BG));
++    lines.push(row(vec![Span::styled(format!("  {header}"), base.fg(crate::theme::meta_in()))], w, crate::theme::menu_bg()));
++    lines.push(row(Vec::new(), w, crate::theme::menu_bg()));
+ 
+     // The chats, scrolled to keep the highlighted one in view.
+     let foot = if checked.is_empty() { 1 } else { 3 };
+@@ -323,16 +322,16 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     let mut pictures = Vec::new();
+     for (i, t) in targets.iter().enumerate().skip(offset).take(fit) {
+         let y = list_y + ((i - offset) as u16) * ROW_H;
+-        let bg = if cur.as_ref() == Some(&t.jid) { MENU_HOVER } else { MENU_BG };
++        let bg = if cur.as_ref() == Some(&t.jid) { crate::theme::menu_hover() } else { crate::theme::menu_bg() };
+         let on = Style::new().bg(bg);
+-        let (glyph, gfg) = if checked.contains(&t.jid) { (BOX_ON, green()) } else { (BOX_OFF, META_IN) };
++        let (glyph, gfg) = if checked.contains(&t.jid) { (BOX_ON, green()) } else { (BOX_OFF, crate::theme::meta_in()) };
+         let gap = " ".repeat(lead - 3);
+         lines.push(row(
+-            vec![Span::raw("  "), Span::styled(glyph, on.fg(gfg)), Span::raw(gap.clone()), Span::styled(truncate(&t.name, text_w), on.fg(TEXT))],
++            vec![Span::raw("  "), Span::styled(glyph, on.fg(gfg)), Span::raw(gap.clone()), Span::styled(truncate(&t.name, text_w), on.fg(crate::theme::text()))],
+             w,
+             bg,
+         ));
+-        lines.push(row(vec![Span::raw("   "), Span::raw(gap), Span::styled(truncate(&t.sub, text_w), on.fg(META_IN))], w, bg));
++        lines.push(row(vec![Span::raw("   "), Span::raw(gap), Span::styled(truncate(&t.sub, text_w), on.fg(crate::theme::meta_in()))], w, bg));
+         lines.push(row(Vec::new(), w, bg));
+         app.msg_menu.fwd.rows.push((Rect::new(rect.x, y, w, ROW_H), t.jid.clone()));
+         if let Some((aw, _)) = cells {
+@@ -340,7 +339,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+         }
+     }
+     while lines.len() < n.saturating_sub(foot) as usize {
+-        lines.push(row(Vec::new(), w, MENU_BG));
++        lines.push(row(Vec::new(), w, crate::theme::menu_bg()));
+     }
+ 
+     // Who it goes to, and the send button.
+@@ -351,16 +350,16 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+             .iter()
+             .map(|j| all.iter().find(|t| t.jid == *j).map_or_else(|| phone(j), |t| if t.jid == mine { tr!("You", "Você").to_string() } else { t.name.clone() }))
+             .collect();
+-        let bar = Style::new().bg(MENU_HOVER);
++        let bar = Style::new().bg(crate::theme::menu_hover());
+         let btn_w = 2 + SEND.width() + 2;
+         let names = truncate(&names.join(", "), (w as usize).saturating_sub(btn_w + 6));
+         let pad = (w as usize).saturating_sub(2 + names.width() + btn_w + 2);
+-        let send = Style::new().fg(Color::Rgb(0x11, 0x1B, 0x21)).bg(green());
+-        lines.push(row(Vec::new(), w, MENU_BG));
++        let send = Style::new().fg(crate::theme::on_accent(Color::Rgb(0x11, 0x1B, 0x21))).bg(green());
++        lines.push(row(Vec::new(), w, crate::theme::menu_bg()));
+         lines.push(row(
+             vec![
+                 Span::styled("  ", bar),
+-                Span::styled(names, bar.fg(META_IN)),
++                Span::styled(names, bar.fg(crate::theme::meta_in())),
+                 Span::styled(" ".repeat(pad), bar),
+                 Span::styled(CAP_L, bar.fg(green())),
+                 Span::styled(format!(" {SEND} "), send),
+@@ -368,13 +367,13 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+                 Span::styled("  ", bar),
+             ],
+             w,
+-            MENU_HOVER,
++            crate::theme::menu_hover(),
+         ));
+         let sy = y0 + lines.len() as u16 - 1;
+         app.msg_menu.fwd.send_btn = Rect::new(rect.right().saturating_sub(btn_w as u16 + 2), sy, btn_w as u16, 1);
+     }
+     let hint = truncate(tr!("  ↑↓ move · Enter selects · Alt+Enter sends · Esc closes", "  ↑↓ move · Enter marca · Alt+Enter envia · Esc fecha"), w as usize);
+-    lines.push(row(vec![Span::styled(hint, dim().bg(MENU_BG))], w, MENU_BG));
++    lines.push(row(vec![Span::styled(hint, dim().bg(crate::theme::menu_bg()))], w, crate::theme::menu_bg()));
+     lines.truncate(n as usize);
+ 
+     let fwd = &mut app.msg_menu.fwd;
+diff --git a/src/main.rs b/src/main.rs
+index 25fde0c..0439e65 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -142,7 +142,16 @@ fn main() {
+     let (tray_tx, mut tray) = (tx.clone(), None::<tray::Tray>);
+     // ratatui's setup (raw mode, the alternate screen, the panic hook), then
+     // its terminal on the backend that draws wide emojis right.
++    // The palette file, before anything is drawn or asked of the terminal.
++    theme::init_palette();
+     drop(ratatui::init());
++    theme::apply_terminal();
++    // A crash puts the terminal's own colors back too.
++    let hook = std::panic::take_hook();
++    std::panic::set_hook(Box::new(move |info| {
++        theme::restore_terminal();
++        hook(info)
++    }));
+     let mut term = ratatui::Terminal::new(backend::Wide(ratatui::backend::CrosstermBackend::new(std::io::stdout())))
+         .expect("failed to initialize terminal");
+     // Asks the terminal what graphics it speaks, before anything else reads
+@@ -225,6 +234,7 @@ fn main() {
+     app.video.shutdown();
+     let _ = crossterm::execute!(std::io::stdout(), PopKeyboardEnhancementFlags, DisableMouseCapture, DisableBracketedPaste, DisableFocusChange);
+     app.save_drafts();
++    theme::restore_terminal();
+     ratatui::restore();
+     app.unpublish();
+     // Into the installed update: dropping the app stops the bridge; the lock
+diff --git a/src/mention.rs b/src/mention.rs
+index e9f8d6d..3cf9b86 100644
+--- a/src/mention.rs
++++ b/src/mention.rs
+@@ -7,7 +7,7 @@
+ 
+ use crate::app::{App, Focus};
+ use crate::bridge::Member;
+-use crate::ui::{box_corners, draw_deco, phone, truncate, DAY_PILL, META_IN, SELECTED, TEXT};
++use crate::ui::{box_corners, draw_deco, phone, truncate};
+ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+ use ratatui::style::Style;
+@@ -200,12 +200,12 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     p.off = p.off.min(p.sel).max((p.sel + 1).saturating_sub(k)).min(n - k);
+ 
+     let rounded = app.picker.is_some();
+-    let bg = Style::new().bg(DAY_PILL);
++    let bg = Style::new().bg(crate::theme::day_pill());
+     let edge = if rounded { Style::new() } else { bg };
+     let blank = Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(w - 2), bg), Span::styled(" ", edge)]);
+     let mut lines = vec![blank.clone()];
+     for (j, c) in list.iter().enumerate().skip(p.off).take(k) {
+-        let lit = if j == p.sel { Style::new().bg(SELECTED) } else { bg };
++        let lit = if j == p.sel { Style::new().bg(crate::theme::selected()) } else { bg };
+         let (name, sub) = match c {
+             Choice::All => (format!("@{}", everyone()), tr!("Mention everyone in the group", "Mencione todos os membros do grupo").to_string()),
+             Choice::One(m) => {
+@@ -220,9 +220,9 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+         lines.push(Line::from(vec![
+             Span::styled(" ", bg),
+             Span::styled(" ", lit),
+-            Span::styled(name, lit.fg(TEXT)),
++            Span::styled(name, lit.fg(crate::theme::text())),
+             Span::styled(" ".repeat(pad), lit),
+-            Span::styled(sub, lit.fg(META_IN)),
++            Span::styled(sub, lit.fg(crate::theme::meta_in())),
+             Span::styled("  ", lit),
+             Span::styled(" ", bg),
+         ]));
+@@ -234,7 +234,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     f.render_widget(ratatui::widgets::Clear, area);
+     f.render_widget(Paragraph::new(lines), area);
+     if rounded {
+-        for (row, col, d) in box_corners(0, h as usize, 0, w, DAY_PILL, 0) {
++        for (row, col, d) in box_corners(0, h as usize, 0, w, crate::theme::day_pill(), 0) {
+             draw_deco(f, app, d, x + col as u16, y + row as u16);
+         }
+     }
+diff --git a/src/msginfo.rs b/src/msginfo.rs
+index 8349748..8d2a593 100644
+--- a/src/msginfo.rs
++++ b/src/msginfo.rs
+@@ -5,10 +5,9 @@
+ //! ticks move while it's open.
+ 
+ use crate::app::App;
+-use crate::attach::MENU_BG;
+ use crate::bridge::{Msg, Receipt};
+ use crate::chatmenu::boxed;
+-use crate::ui::{day_label, display_name, local, truncate, wrap, LINK_IN, META_IN, TEXT};
++use crate::ui::{day_label, display_name, local, truncate, wrap};
+ use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+ use ratatui::style::{Color, Modifier, Style};
+@@ -101,7 +100,7 @@ fn voice(m: &Msg) -> bool {
+ 
+ /// A row of the box `w` wide: `left` at its start, `right` at its end.
+ fn row(w: usize, left: Vec<Span<'static>>, right: Option<Span<'static>>) -> Line<'static> {
+-    let bg = Style::new().bg(MENU_BG);
++    let bg = Style::new().bg(crate::theme::menu_bg());
+     let used: usize = left.iter().map(|s| s.content.width()).sum::<usize>() + right.as_ref().map_or(0, |s| s.content.width());
+     let mut spans = left;
+     spans.push(Span::styled(" ".repeat(w.saturating_sub(used + 3)), bg));
+@@ -114,8 +113,8 @@ fn row(w: usize, left: Vec<Span<'static>>, right: Option<Span<'static>>) -> Line
+ 
+ /// A stage's head: its ticks (or the microphone) and what it is.
+ fn head(w: usize, icon: &'static str, tint: Color, label: &str) -> Line<'static> {
+-    let bg = Style::new().bg(MENU_BG);
+-    row(w, vec![Span::styled("   ", bg), Span::styled(icon, bg.fg(tint)), Span::styled(format!("  {label}"), bg.fg(META_IN))], None)
++    let bg = Style::new().bg(crate::theme::menu_bg());
++    row(w, vec![Span::styled("   ", bg), Span::styled(icon, bg.fg(tint)), Span::styled(format!("  {label}"), bg.fg(crate::theme::meta_in()))], None)
+ }
+ 
+ /// A group's stage: who reached it, with when, and how many it hasn't;
+@@ -124,21 +123,21 @@ fn stage(lines: &mut Vec<Line<'static>>, w: usize, (icon, tint, label): (&'stati
+     if people.is_empty() && remaining.is_none_or(|n| n <= 0) {
+         return;
+     }
+-    let bg = Style::new().bg(MENU_BG);
++    let bg = Style::new().bg(crate::theme::menu_bg());
+     lines.push(row(w, Vec::new(), None));
+     lines.push(head(w, icon, tint, label));
+     for r in people {
+         let time = when(at(r));
+         let name = display_name(r.name.trim_start_matches('~'), &r.jid);
+         let name = truncate(&name, w.saturating_sub(time.width() + 12));
+-        lines.push(row(w, vec![Span::styled("      ", bg), Span::styled(name, bg.fg(TEXT))], Some(Span::styled(time, bg.fg(META_IN)))));
++        lines.push(row(w, vec![Span::styled("      ", bg), Span::styled(name, bg.fg(crate::theme::text()))], Some(Span::styled(time, bg.fg(crate::theme::meta_in())))));
+     }
+     if let Some(n) = remaining.filter(|&n| n > 0) {
+         let text = match n {
+             1 => tr!("1 remaining", "1 restante").to_string(),
+             n => tr!(format!("{n} remaining"), format!("{n} restantes")),
+         };
+-        lines.push(row(w, vec![Span::styled("      ", bg), Span::styled(text, bg.fg(META_IN))], None));
++        lines.push(row(w, vec![Span::styled("      ", bg), Span::styled(text, bg.fg(crate::theme::meta_in()))], None));
+     }
+ }
+ 
+@@ -156,11 +155,11 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     if w < 30 || area.height < 8 {
+         return;
+     }
+-    let bg = Style::new().bg(MENU_BG);
++    let bg = Style::new().bg(crate::theme::menu_bg());
+     let group = info.chat.ends_with("@g.us");
+ 
+     // The title and the message, as a quote; these stay put.
+-    let mut top_lines = vec![row(w, vec![Span::styled("   ", bg), Span::styled(tr!("Message info", "Dados da mensagem"), bg.fg(TEXT).add_modifier(Modifier::BOLD))], Some(Span::styled("Esc", bg.fg(META_IN))))];
++    let mut top_lines = vec![row(w, vec![Span::styled("   ", bg), Span::styled(tr!("Message info", "Dados da mensagem"), bg.fg(crate::theme::text()).add_modifier(Modifier::BOLD))], Some(Span::styled("Esc", bg.fg(crate::theme::meta_in()))))];
+     top_lines.push(row(w, Vec::new(), None));
+     let text = crate::markup::mentions(crate::msgmenu::unedited(&m.text), &m.mentions).0;
+     let mut quoted = wrap(&text, w.saturating_sub(10));
+@@ -168,7 +167,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+         quoted[1] = truncate(&format!("{}…", quoted[1].trim_end()), w.saturating_sub(10));
+     }
+     for l in quoted.into_iter().take(2) {
+-        top_lines.push(row(w, vec![Span::styled("   ", bg), Span::styled("▎ ", bg.fg(LINK_IN)), Span::styled(l, bg.fg(META_IN))], None));
++        top_lines.push(row(w, vec![Span::styled("   ", bg), Span::styled("▎ ", bg.fg(crate::theme::link_in())), Span::styled(l, bg.fg(crate::theme::meta_in()))], None));
+     }
+ 
+     let mut list = Vec::new();
+@@ -176,7 +175,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     match &info.receipts {
+         None => {
+             list.push(row(w, Vec::new(), None));
+-            list.push(row(w, vec![Span::styled(tr!("   Loading…", "   Carregando…"), bg.fg(META_IN))], None));
++            list.push(row(w, vec![Span::styled(tr!("   Loading…", "   Carregando…"), bg.fg(crate::theme::meta_in()))], None));
+         }
+         Some(rs) if group => {
+             let others = info.others;
+@@ -185,15 +184,15 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+             let read: Vec<&Receipt> = rs.iter().filter(|r| r.read > 0).collect();
+             let delivered: Vec<&Receipt> = rs.iter().filter(|r| r.delivered > 0).collect();
+             if voice {
+-                stage(&mut list, w, (MIC, LINK_IN, tr!("Played by", "Reproduzida por")), &played, |r| r.played, left(played.len()));
++                stage(&mut list, w, (MIC, crate::theme::link_in(), tr!("Played by", "Reproduzida por")), &played, |r| r.played, left(played.len()));
+             }
+             let read_only: Vec<&Receipt> = read.iter().copied().filter(|r| !voice || r.played == 0).collect();
+-            stage(&mut list, w, (TICKS, LINK_IN, tr!("Read by", "Lida por")), &read_only, |r| r.read, left(read.len()));
++            stage(&mut list, w, (TICKS, crate::theme::link_in(), tr!("Read by", "Lida por")), &read_only, |r| r.read, left(read.len()));
+             let got: Vec<&Receipt> = delivered.iter().copied().filter(|r| r.read == 0).collect();
+-            stage(&mut list, w, (TICKS, META_IN, tr!("Delivered to", "Entregue para")), &got, |r| r.delivered, left(delivered.len()));
++            stage(&mut list, w, (TICKS, crate::theme::meta_in(), tr!("Delivered to", "Entregue para")), &got, |r| r.delivered, left(delivered.len()));
+             if list.is_empty() {
+                 list.push(row(w, Vec::new(), None));
+-                list.push(row(w, vec![Span::styled(tr!("   Not delivered yet", "   Ainda não foi entregue"), bg.fg(META_IN))], None));
++                list.push(row(w, vec![Span::styled(tr!("   Not delivered yet", "   Ainda não foi entregue"), bg.fg(crate::theme::meta_in()))], None));
+             }
+         }
+         Some(rs) => {
+@@ -201,14 +200,14 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+             let one = rs.first().cloned().unwrap_or_default();
+             let mut moments = Vec::new();
+             if voice {
+-                moments.push((MIC, LINK_IN, tr!("Played", "Reproduzida"), one.played));
++                moments.push((MIC, crate::theme::link_in(), tr!("Played", "Reproduzida"), one.played));
+             }
+-            moments.push((TICKS, LINK_IN, tr!("Read", "Lida"), one.read));
+-            moments.push((TICKS, META_IN, tr!("Delivered", "Entregue"), one.delivered));
++            moments.push((TICKS, crate::theme::link_in(), tr!("Read", "Lida"), one.read));
++            moments.push((TICKS, crate::theme::meta_in(), tr!("Delivered", "Entregue"), one.delivered));
+             for (icon, tint, label, ts) in moments {
+                 list.push(row(w, Vec::new(), None));
+-                list.push(row(w, vec![Span::styled("   ", bg), Span::styled(icon, bg.fg(tint)), Span::styled(format!("  {label}"), bg.fg(TEXT))], None));
+-                list.push(row(w, vec![Span::styled(format!("      {}", when(ts)), bg.fg(META_IN))], None));
++                list.push(row(w, vec![Span::styled("   ", bg), Span::styled(icon, bg.fg(tint)), Span::styled(format!("  {label}"), bg.fg(crate::theme::text()))], None));
++                list.push(row(w, vec![Span::styled(format!("      {}", when(ts)), bg.fg(crate::theme::meta_in()))], None));
+             }
+         }
+     }
+diff --git a/src/msgmenu.rs b/src/msgmenu.rs
+index 19cc53e..f59f3c2 100644
+--- a/src/msgmenu.rs
++++ b/src/msgmenu.rs
+@@ -7,11 +7,10 @@
+ //! selects the same way, then asks where to (`forward`).
+ 
+ use crate::app::{App, Focus, Phase};
+-use crate::attach::{MENU_BG, MENU_HOVER};
+ use crate::bridge::Msg;
+ use crate::chatmenu::{boxed, separator};
+ use crate::react::SMILEY;
+-use crate::ui::{box_corners, display_name, draw_deco, green, name_color, truncate, wrap, BL, CAP_L, CAP_R, DAY_PILL, META_IN, TEXT, TL};
++use crate::ui::{box_corners, display_name, draw_deco, green, name_color, truncate, wrap, BL, CAP_L, CAP_R, TL};
+ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+ use ratatui::style::{Color, Modifier, Style};
+@@ -37,8 +36,6 @@ pub(crate) const BOX_ON: &str = "\u{f0135}";
+ 
+ /// The column the checkboxes take while selecting.
+ pub const CHECK_W: u16 = 6;
+-/// A selected message's rows.
+-const PICKED: Color = Color::Rgb(0x2E, 0x2F, 0x2F);
+ 
+ /// WhatsApp takes edits for 15 minutes, and deletes for everyone for
+ /// about two and a half days.
+@@ -909,7 +906,7 @@ pub fn draw_chevron(f: &mut Frame, app: &mut App) {
+     }
+     let (x, y) = (h.rect.right() - 2, h.rect.y);
+     let bg = f.buffer_mut()[(x - 1, y)].bg;
+-    f.buffer_mut()[(x, y)].set_symbol(CHEVRON).set_fg(META_IN).set_bg(bg);
++    f.buffer_mut()[(x, y)].set_symbol(CHEVRON).set_fg(crate::theme::meta_in()).set_bg(bg);
+     app.msg_menu.chevron = Some((Rect::new(x - 1, y, 2, 1), h.id.clone()));
+ }
+ 
+@@ -927,12 +924,12 @@ pub fn draw_checks(f: &mut Frame, app: &mut App, area: Rect) {
+                 for x in area.left()..area.right() {
+                     let cell = &mut f.buffer_mut()[(x, y)];
+                     if cell.bg == Color::Reset {
+-                        cell.set_bg(PICKED);
++                        cell.set_bg(crate::theme::picked());
+                     }
+                 }
+             }
+         }
+-        let (glyph, fg) = if on { (BOX_ON, green()) } else { (BOX_OFF, META_IN) };
++        let (glyph, fg) = if on { (BOX_ON, green()) } else { (BOX_OFF, crate::theme::meta_in()) };
+         let y = h.rect.y + h.rect.height.saturating_sub(1) / 2;
+         f.buffer_mut()[(area.x + 2, y)].set_symbol(glyph).set_fg(fg);
+         // The one Space picks.
+@@ -953,7 +950,7 @@ pub fn draw_pick(f: &mut Frame, app: &mut App, area: Rect) {
+         for x in area.left()..area.right() {
+             let cell = &mut f.buffer_mut()[(x, y)];
+             if cell.bg == Color::Reset {
+-                cell.set_bg(PICKED);
++                cell.set_bg(crate::theme::picked());
+             }
+         }
+     }
+@@ -966,17 +963,17 @@ pub fn draw_pick(f: &mut Frame, app: &mut App, area: Rect) {
+ pub fn draw_select_bar(f: &mut Frame, app: &mut App, area: Rect) {
+     let n = app.msg_menu.select.as_ref().map_or(0, |s| s.ids.len());
+     let forward = app.msg_menu.select.as_ref().is_some_and(|s| s.forward);
+-    let bg = Style::new().bg(DAY_PILL);
++    let bg = Style::new().bg(crate::theme::day_pill());
+     let count = match n {
+         1 => tr!("1 selected", "1 selecionada").to_string(),
+         0 if forward => tr!("Select messages", "Selecionar mensagens").to_string(),
+         _ if forward => tr!(format!("{n} items selected"), format!("{n} itens selecionados")),
+         _ => tr!(format!("{n} selected"), format!("{n} selecionadas")),
+     };
+-    let trash = if n > 0 { bg.fg(TEXT) } else { bg.fg(META_IN) };
++    let trash = if n > 0 { bg.fg(crate::theme::text()) } else { bg.fg(crate::theme::meta_in()) };
+     let w = area.width as usize;
+     let used = 8 + count.width();
+-    let mut mid = vec![Span::styled("   ", bg), Span::styled(CLOSE, bg.fg(TEXT)), Span::styled("    ", bg), Span::styled(count, bg.fg(TEXT))];
++    let mut mid = vec![Span::styled("   ", bg), Span::styled(CLOSE, bg.fg(crate::theme::text())), Span::styled("    ", bg), Span::styled(count, bg.fg(crate::theme::text()))];
+     mid.push(Span::styled(" ".repeat(w.saturating_sub(used + 8)), bg));
+     // Copy, beside it, as WhatsApp's bar has.
+     mid.push(Span::styled(COPY, trash));
+@@ -1005,9 +1002,9 @@ pub fn draw_edit_strip(f: &mut Frame, app: &mut App, area: Rect) {
+         Line::from(vec![
+             Span::styled(title.clone(), Style::new().fg(green()).add_modifier(Modifier::BOLD)),
+             Span::raw(" ".repeat(w.saturating_sub(title.width() + 4))),
+-            Span::styled(CLOSE, Style::new().fg(META_IN)),
++            Span::styled(CLOSE, Style::new().fg(crate::theme::meta_in())),
+         ]),
+-        Line::from(Span::styled(format!("      {}", truncate(&first, w.saturating_sub(10))), Style::new().fg(META_IN))),
++        Line::from(Span::styled(format!("      {}", truncate(&first, w.saturating_sub(10))), Style::new().fg(crate::theme::meta_in()))),
+     ];
+     f.render_widget(Paragraph::new(lines), area);
+     app.msg_menu.edit_close = Rect::new(area.right().saturating_sub(5), area.y, 3, 1);
+@@ -1044,9 +1041,9 @@ pub fn draw_reply(f: &mut Frame, app: &mut App, area: Rect) {
+     app.msg_menu.reply_close = Rect::default();
+     let w = area.width as usize;
+     let Some((who, color, text)) = reply_view(app, w.saturating_sub(8)) else { return };
+-    let bg = Style::new().bg(DAY_PILL);
++    let bg = Style::new().bg(crate::theme::day_pill());
+     let close_row = text.len() / 2;
+-    let rows = std::iter::once((who, bg.fg(color).add_modifier(Modifier::BOLD))).chain(text.into_iter().map(|l| (l, bg.fg(META_IN))));
++    let rows = std::iter::once((who, bg.fg(color).add_modifier(Modifier::BOLD))).chain(text.into_iter().map(|l| (l, bg.fg(crate::theme::meta_in()))));
+     let lines: Vec<Line> = rows
+         .enumerate()
+         .map(|(i, (s, st))| {
+@@ -1056,7 +1053,7 @@ pub fn draw_reply(f: &mut Frame, app: &mut App, area: Rect) {
+                 Span::styled("▎ ", bg.fg(color)),
+                 Span::styled(s.clone(), st),
+                 Span::styled(" ".repeat(w.saturating_sub(5 + s.width())), bg),
+-                Span::styled(close, bg.fg(META_IN)),
++                Span::styled(close, bg.fg(crate::theme::meta_in())),
+                 Span::styled("  ", bg),
+             ])
+         })
+@@ -1064,7 +1061,7 @@ pub fn draw_reply(f: &mut Frame, app: &mut App, area: Rect) {
+     let h = lines.len();
+     f.render_widget(Paragraph::new(lines), area);
+     if app.picker.is_some() && w > 2 {
+-        for (row, col, d) in box_corners(0, h, 0, w, DAY_PILL, TL | BL) {
++        for (row, col, d) in box_corners(0, h, 0, w, crate::theme::day_pill(), TL | BL) {
+             draw_deco(f, app, d, area.x + col as u16, area.y + row as u16);
+         }
+     }
+@@ -1117,18 +1114,18 @@ fn draw_popup(f: &mut Frame, app: &mut App) {
+             if a == Act::Sep {
+                 return separator(w);
+             }
+-            let row = if a == sel { Style::new().bg(MENU_HOVER) } else { Style::new().bg(MENU_BG) };
++            let row = if a == sel { Style::new().bg(crate::theme::menu_hover()) } else { Style::new().bg(crate::theme::menu_bg()) };
+             let (icon, text) = label(a);
+-            let fg = if a == Act::Delete { Color::Rgb(0xF1, 0x5C, 0x6D) } else { TEXT };
++            let fg = if a == Act::Delete { crate::theme::closed() } else { crate::theme::text() };
+             let pad = (w as usize).saturating_sub(7 + text.width());
+             Line::from(vec![
+-                Span::styled(" ", Style::new().bg(MENU_BG)),
++                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
+                 Span::styled("  ", row),
+-                Span::styled(icon, row.fg(META_IN)),
++                Span::styled(icon, row.fg(crate::theme::meta_in())),
+                 Span::styled("  ", row),
+                 Span::styled(text, row.fg(fg)),
+                 Span::styled(" ".repeat(pad), row),
+-                Span::styled(" ", Style::new().bg(MENU_BG)),
++                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
+             ])
+         })
+         .collect();
+@@ -1160,19 +1157,19 @@ fn draw_dialog(f: &mut Frame, app: &mut App) {
+     let h = 6u16.min(area.height);
+     let x = area.x + area.width.saturating_sub(w) / 2;
+     let rect = Rect::new(x, area.y + 1, w, h);
+-    let bg = Style::new().bg(MENU_BG);
++    let bg = Style::new().bg(crate::theme::menu_bg());
+     let blank = || Line::from(Span::styled(" ".repeat(w as usize), bg));
+     let mut spans = vec![Span::styled(" ".repeat((w as usize).saturating_sub(row_w + 3)), bg)];
+     let mut bx = rect.x + (w as u16).saturating_sub(row_w as u16 + 3);
+     let y = rect.y + 4;
+     for c in &choices {
+         let lit = *c == cur;
+-        let (fg, fill) = if lit { (Color::Rgb(0x11, 0x1B, 0x21), green()) } else { (green(), MENU_HOVER) };
++        let (fg, fill) = if lit { (crate::theme::on_accent(Color::Rgb(0x11, 0x1B, 0x21)), green()) } else { (green(), crate::theme::menu_hover()) };
+         let text = Style::new().fg(fg).bg(fill).add_modifier(Modifier::BOLD);
+         spans.extend([
+-            Span::styled(CAP_L, Style::new().fg(fill).bg(MENU_BG)),
++            Span::styled(CAP_L, Style::new().fg(fill).bg(crate::theme::menu_bg())),
+             Span::styled(format!(" {} ", choice_label(*c)), text),
+-            Span::styled(CAP_R, Style::new().fg(fill).bg(MENU_BG)),
++            Span::styled(CAP_R, Style::new().fg(fill).bg(crate::theme::menu_bg())),
+             Span::styled("  ", bg),
+         ]);
+         app.msg_menu.buttons.push((Rect::new(bx, y, btn_w(*c) as u16, 1), *c));
+@@ -1183,7 +1180,7 @@ fn draw_dialog(f: &mut Frame, app: &mut App) {
+     let lines = vec![
+         Line::from(vec![
+             Span::styled("   ", bg),
+-            Span::styled(title, bg.fg(TEXT).add_modifier(Modifier::BOLD)),
++            Span::styled(title, bg.fg(crate::theme::text()).add_modifier(Modifier::BOLD)),
+             Span::styled(" ".repeat(title_pad), bg),
+         ]),
+         blank(),
+diff --git a/src/photo.rs b/src/photo.rs
+index a1ce92f..b67bb33 100644
+--- a/src/photo.rs
++++ b/src/photo.rs
+@@ -4,8 +4,8 @@
+ //! the full one comes.
+ 
+ use crate::app::{App, Avatar};
+-use crate::ui::{avatar_cells, display_name, draw_avatar, phone, truncate, CAP_L, CAP_R, META_IN, TEXT};
+-use crate::viewer::{fit, BACKDROP, KEY};
++use crate::ui::{avatar_cells, display_name, draw_avatar, phone, truncate, CAP_L, CAP_R};
++use crate::viewer::{fit};
+ use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+ use ratatui::style::{Modifier, Style};
+@@ -132,7 +132,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
+     // The full picture's size, once it's here.
+     let dims = p.photo.as_ref().map(|i| (i.width(), i.height()));
+     let area = f.area();
+-    f.render_widget(Block::new().style(Style::new().bg(BACKDROP)), area);
++    f.render_widget(Block::new().style(Style::new().bg(crate::theme::backdrop())), area);
+ 
+     // The top bar: whose on the left, the keys on the right.
+     let bar = Rect { height: 2.min(area.height), ..area };
+@@ -144,10 +144,10 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
+         let w = hint_w((k, l));
+         let r = Rect::new(x, bar.y, w, 1).intersection(area);
+         let spans = vec![
+-            Span::styled(CAP_L, Style::new().fg(KEY)),
+-            Span::styled(k, Style::new().fg(TEXT).bg(KEY)),
+-            Span::styled(CAP_R, Style::new().fg(KEY)),
+-            Span::styled(format!(" {l}"), Style::new().fg(META_IN)),
++            Span::styled(CAP_L, Style::new().fg(crate::theme::key())),
++            Span::styled(k, Style::new().fg(crate::theme::text()).bg(crate::theme::key())),
++            Span::styled(CAP_R, Style::new().fg(crate::theme::key())),
++            Span::styled(format!(" {l}"), Style::new().fg(crate::theme::meta_in())),
+         ];
+         f.render_widget(Paragraph::new(Line::from(spans)), r);
+         btns[n] = r;
+@@ -158,8 +158,8 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
+     let text_w = btns[0].x.saturating_sub(text_x + 2) as usize;
+     f.render_widget(
+         Paragraph::new(vec![
+-            Line::from(Span::styled(truncate(&name, text_w), Style::new().fg(TEXT).add_modifier(Modifier::BOLD))),
+-            Line::from(Span::styled(truncate(&sub, text_w), Style::new().fg(META_IN))),
++            Line::from(Span::styled(truncate(&name, text_w), Style::new().fg(crate::theme::text()).add_modifier(Modifier::BOLD))),
++            Line::from(Span::styled(truncate(&sub, text_w), Style::new().fg(crate::theme::meta_in()))),
+         ]),
+         Rect::new(text_x, bar.y, text_w as u16, bar.height).intersection(area),
+     );
+diff --git a/src/react.rs b/src/react.rs
+index f339e72..a18ec52 100644
+--- a/src/react.rs
++++ b/src/react.rs
+@@ -6,10 +6,10 @@
+ //! Web's box. Also a click on a reply's quote, which goes to the message it quotes.
+ 
+ use crate::app::{App, Phase};
+-use crate::ui::{avatar_cells, box_corners, display_name, draw_avatar, draw_deco, truncate, Deco, CAP_L, CAP_R, DAY_PILL, META_IN, TEXT};
++use crate::ui::{avatar_cells, box_corners, display_name, draw_avatar, draw_deco, truncate, Deco, CAP_L, CAP_R};
+ use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+-use ratatui::style::{Color, Style};
++use ratatui::style::Style;
+ use ratatui::text::{Line, Span};
+ use ratatui::widgets::{Clear, Paragraph};
+ use ratatui::Frame;
+@@ -20,8 +20,6 @@ use unicode_width::UnicodeWidthStr;
+ const QUICK: [&str; 6] = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+ /// Each choice's cells: the emoji, a cell each side.
+ const SLOT: u16 = 4;
+-/// Under the hovered choice, and under yours.
+-const HOVER: Color = Color::Rgb(0x3B, 0x3D, 0x3D);
+ pub const SMILEY: &str = "\u{f118}";
+ 
+ /// A bubble on screen, from the last draw: its visible part, and its
+@@ -326,20 +324,20 @@ pub fn draw_quick(f: &mut Frame, app: &mut App) {
+         .and_then(|m| m.reactions.iter().find(|r| r.mine))
+         .map(|r| r.emoji.clone());
+ 
+-    let bg = Style::new().bg(DAY_PILL);
+-    let mut spans = vec![Span::styled(CAP_L, Style::new().fg(DAY_PILL))];
++    let bg = Style::new().bg(crate::theme::day_pill());
++    let mut spans = vec![Span::styled(CAP_L, Style::new().fg(crate::theme::day_pill()))];
+     let mut items = Vec::new();
+     for i in 0..n as usize {
+         let (glyph, fg) = match QUICK.get(i) {
+-            Some(e) => (*e, TEXT),
+-            None => ("+ ", META_IN),
++            Some(e) => (*e, crate::theme::text()),
++            None => ("+ ", crate::theme::meta_in()),
+         };
+         let lit = sel == Some(i) || QUICK.get(i).is_some_and(|e| mine.as_deref() == Some(*e));
+-        let style = if lit { Style::new().fg(fg).bg(HOVER) } else { bg.fg(fg) };
++        let style = if lit { Style::new().fg(fg).bg(crate::theme::hover()) } else { bg.fg(fg) };
+         spans.extend([Span::styled(" ", bg), Span::styled(glyph, style)]);
+         items.push(Rect::new(x + 1 + i as u16 * 3, y, 3, 1));
+     }
+-    spans.extend([Span::styled(" ", bg), Span::styled(CAP_R, Style::new().fg(DAY_PILL))]);
++    spans.extend([Span::styled(" ", bg), Span::styled(CAP_R, Style::new().fg(crate::theme::day_pill()))]);
+     let r = Rect::new(x, y, w, 1);
+     f.render_widget(Clear, r);
+     f.render_widget(Paragraph::new(Line::from(spans)), r);
+@@ -387,8 +385,8 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+     let x = mid.saturating_sub(w / 2).clamp(area.x, area.right() - w);
+     let bar_area = Rect::new(x, y, w, 1);
+ 
+-    let bg = Style::new().bg(DAY_PILL);
+-    let circle = Style::new().fg(HOVER).bg(DAY_PILL);
++    let bg = Style::new().bg(crate::theme::day_pill());
++    let circle = Style::new().fg(crate::theme::hover()).bg(crate::theme::day_pill());
+     let mut spans = vec![Span::styled(" ", bg)];
+     let mut items = Vec::new();
+     for i in 0..n as usize {
+@@ -397,12 +395,12 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+             None => ("+", " "),
+         };
+         let lit = i == sel || QUICK.get(i).is_some_and(|e| mine.as_deref() == Some(*e));
+-        let fg = if i == QUICK.len() { META_IN } else { TEXT };
++        let fg = if i == QUICK.len() { crate::theme::meta_in() } else { crate::theme::text() };
+         if lit {
+             spans.extend([
+                 Span::styled(CAP_L, circle),
+-                Span::styled(glyph, Style::new().fg(fg).bg(HOVER)),
+-                Span::styled(pad, Style::new().bg(HOVER)),
++                Span::styled(glyph, Style::new().fg(fg).bg(crate::theme::hover())),
++                Span::styled(pad, Style::new().bg(crate::theme::hover())),
+                 Span::styled(CAP_R, circle),
+             ]);
+         } else {
+@@ -419,12 +417,12 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+         for row in [y - 1, y + 1] {
+             crate::ui::blank(f.buffer_mut(), Rect::new(x, row, w, 1));
+         }
+-        draw_deco(f, app, Deco::Edge(false, w, DAY_PILL), x, y - 1);
+-        draw_deco(f, app, Deco::Edge(true, w, DAY_PILL), x, y + 1);
++        draw_deco(f, app, Deco::Edge(false, w, crate::theme::day_pill()), x, y - 1);
++        draw_deco(f, app, Deco::Edge(true, w, crate::theme::day_pill()), x, y + 1);
+         hit_area = Rect::new(x, y - 1, w, 3);
+     } else if !rounded {
+-        spans.insert(0, Span::styled(CAP_L, Style::new().fg(DAY_PILL)));
+-        spans.push(Span::styled(CAP_R, Style::new().fg(DAY_PILL)));
++        spans.insert(0, Span::styled(CAP_L, Style::new().fg(crate::theme::day_pill())));
++        spans.push(Span::styled(CAP_R, Style::new().fg(crate::theme::day_pill())));
+     }
+     let line_area = if rounded { bar_area } else { Rect::new(x.saturating_sub(1), y, w + 2, 1).intersection(area) };
+     f.render_widget(Clear, line_area);
+@@ -491,7 +489,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
+     let rect = Rect::new(x, y, w, h);
+ 
+     let rounded = app.picker.is_some();
+-    let bg = Style::new().bg(DAY_PILL);
++    let bg = Style::new().bg(crate::theme::day_pill());
+     let edge = if rounded { Style::new() } else { bg };
+     let iw = w as usize;
+     let fill = |spans: &mut Vec<Span<'static>>| {
+@@ -499,7 +497,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
+         spans.push(Span::styled(" ".repeat(iw.saturating_sub(used)), bg));
+     };
+     let blank = |edge: Style| Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(iw - 2), bg), Span::styled(" ", edge)]);
+-    let meta = Style::new().fg(META_IN).bg(DAY_PILL);
++    let meta = Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill());
+     let mut lines = vec![blank(edge)];
+     let word = match total {
+         1 => tr!("reaction", "reação"),
+@@ -525,8 +523,8 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
+             break;
+         }
+         if i == tab {
+-            let cap = Style::new().fg(HOVER).bg(DAY_PILL);
+-            spans.extend([Span::styled(CAP_L, cap), Span::styled(format!(" {l} "), Style::new().fg(TEXT).bg(HOVER)), Span::styled(CAP_R, cap)]);
++            let cap = Style::new().fg(crate::theme::hover()).bg(crate::theme::day_pill());
++            spans.extend([Span::styled(CAP_L, cap), Span::styled(format!(" {l} "), Style::new().fg(crate::theme::text()).bg(crate::theme::hover())), Span::styled(CAP_R, cap)]);
+         } else {
+             spans.push(Span::styled(format!("  {l}  "), meta));
+         }
+@@ -536,7 +534,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
+     fill(&mut spans);
+     lines.push(Line::from(spans));
+     lines.push(blank(bg));
+-    lines.push(Line::from(Span::styled("─".repeat(iw), Style::new().fg(META_IN).bg(DAY_PILL))));
++    lines.push(Line::from(Span::styled("─".repeat(iw), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill()))));
+     lines.push(blank(bg));
+ 
+     // The people, three rows each: the name on the middle one, by the
+@@ -548,7 +546,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
+     for (k, p) in people.iter().skip(top).take(shown).enumerate() {
+         let row_y = y + 7 + k as u16 * 3;
+         // Under the pointer, lit as WhatsApp Web's: a click opens their info.
+-        let bg = if hover.as_ref() == Some(&p.jid) { Style::new().bg(HOVER) } else { bg };
++        let bg = if hover.as_ref() == Some(&p.jid) { Style::new().bg(crate::theme::hover()) } else { bg };
+         let meta = meta.patch(bg);
+         let fill = |spans: &mut Vec<Span<'static>>| {
+             let used: usize = spans.iter().map(|s| s.content.width()).sum();
+@@ -566,7 +564,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
+         }
+         lines.push(Line::from(vec![
+             Span::styled(" ".repeat(lead), bg),
+-            Span::styled(name, bg.fg(TEXT)),
++            Span::styled(name, bg.fg(crate::theme::text())),
+             Span::styled(" ".repeat(gap), bg),
+             Span::styled(p.emoji.clone(), bg),
+             Span::styled("   ", bg),
+@@ -590,7 +588,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
+     f.render_widget(Clear, rect);
+     f.render_widget(Paragraph::new(lines), rect);
+     if rounded {
+-        for (row, col, d) in box_corners(0, h as usize, 0, iw, DAY_PILL, 0) {
++        for (row, col, d) in box_corners(0, h as usize, 0, iw, crate::theme::day_pill(), 0) {
+             draw_deco(f, app, d, x + col as u16, y + row as u16);
+         }
+     }
+diff --git a/src/select.rs b/src/select.rs
+index 35ff5ef..9b68ee8 100644
+--- a/src/select.rs
++++ b/src/select.rs
+@@ -6,7 +6,7 @@
+ 
+ use crate::app::App;
+ use crate::bridge::Msg;
+-use crate::ui::{display_name, local, phone, TEXT};
++use crate::ui::{display_name, local, phone};
+ use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Position, Rect};
+ use ratatui::Frame;
+@@ -138,7 +138,7 @@ pub fn draw(f: &mut Frame, app: &mut App, laid: Vec<Laid>, area: Rect, start: us
+             let y = y0 + (row - start) as u16;
+             for &(col, w, ..) in cells.iter().filter(|c| inside(ends, *row as isize, c.0, c.1)) {
+                 for x in (col..col + w).map(|c| area.x as usize + c).filter(|&x| x < area.right() as usize) {
+-                    buf[(x as u16, y)].set_bg(bg).set_fg(TEXT);
++                    buf[(x as u16, y)].set_bg(bg).set_fg(crate::theme::text());
+                 }
+             }
+         }
+diff --git a/src/shortcuts.rs b/src/shortcuts.rs
+index c69f296..a4c1890 100644
+--- a/src/shortcuts.rs
++++ b/src/shortcuts.rs
+@@ -4,16 +4,14 @@
+ 
+ use crate::app::App;
+ use crate::config::ENTER_SENDS;
+-use crate::ui::{dim, truncate, CAP_L, CAP_R, green, TEXT};
++use crate::ui::{dim, truncate, CAP_L, CAP_R, green};
+ use ratatui::layout::Rect;
+-use ratatui::style::{Color, Style};
++use ratatui::style::Style;
+ use ratatui::text::{Line, Span};
+ use ratatui::widgets::Paragraph;
+ use ratatui::Frame;
+ use unicode_width::UnicodeWidthStr;
+ 
+-/// A key's chip: a shade lighter than the dialog.
+-const KEY: Color = Color::Rgb(0x3B, 0x3E, 0x3E);
+ /// Between the two columns.
+ const GAP: u16 = 4;
+ 
+@@ -130,9 +128,9 @@ fn sections(app: &App) -> Vec<Section> {
+ 
+ fn chip(key: &str) -> [Span<'static>; 3] {
+     [
+-        Span::styled(CAP_L, Style::new().fg(KEY)),
+-        Span::styled(key.to_string(), Style::new().fg(TEXT).bg(KEY)),
+-        Span::styled(CAP_R, Style::new().fg(KEY)),
++        Span::styled(CAP_L, Style::new().fg(crate::theme::key())),
++        Span::styled(key.to_string(), Style::new().fg(crate::theme::text()).bg(crate::theme::key())),
++        Span::styled(CAP_R, Style::new().fg(crate::theme::key())),
+     ]
+ }
+ 
+diff --git a/src/theme.rs b/src/theme.rs
+index b339f2c..c17dc34 100644
+--- a/src/theme.rs
++++ b/src/theme.rs
+@@ -3,10 +3,16 @@
+ //! its background. Omarchy's theme is read from its files and followed as
+ //! it changes; elsewhere the terminal is asked once, at the start. Without
+ //! either, WhatsApp Web's own greens.
++//!
++//! A palette file (`~/.config/whatstui/theme.toml`, or the one named by
++//! `WHATSTUI_THEME`) replaces all of that: every color of the interface comes
++//! from its `[palette]`, and the terminal's own background and text are set
++//! to it while whatstui runs.
+ 
+ use ratatui::style::Color;
+ use std::path::PathBuf;
+ use std::sync::atomic::{AtomicU32, Ordering};
++use std::sync::OnceLock;
+ use std::time::{Duration, Instant, SystemTime};
+ 
+ /// 0xRRGGBB; NONE until the theme is known.
+@@ -81,12 +87,12 @@ pub fn rule_out() -> Color {
+ 
+ /// The time and the ticks in your bubbles.
+ pub fn meta_out() -> Color {
+-    shade(0xA1B8AF, |g, bg| mix(mix(bg, g, 0.3), WHITE, 0.6))
++    shade(0xA1B8AF, |g, bg| mix(mix(bg, g, 0.3), hi(), 0.6))
+ }
+ 
+ /// Links in your bubbles.
+ pub fn link_out() -> Color {
+-    shade(0x7FD8A8, |g, _| mix(g, WHITE, 0.45))
++    shade(0x7FD8A8, |g, _| mix(g, hi(), 0.45))
+ }
+ 
+ /// A filter chip that's on, and its text.
+@@ -95,7 +101,284 @@ pub fn chip_on() -> Color {
+ }
+ 
+ pub fn chip_on_text() -> Color {
+-    shade(0xD9FDD3, |g, _| mix(g, WHITE, 0.75))
++    shade(0xD9FDD3, |g, _| mix(g, hi(), 0.75))
++}
++
++/// The colors of a palette file, 0xRRGGBB each.
++pub struct Palette {
++    pub bg: u32,
++    pub bg_alt: u32,
++    pub surface: u32,
++    pub overlay: u32,
++    pub comment: u32,
++    pub subtext: u32,
++    pub fg: u32,
++    pub red: u32,
++    pub orange: u32,
++    pub yellow: u32,
++    pub green: u32,
++    pub cyan: u32,
++    pub blue: u32,
++    pub purple: u32,
++    pub pink: u32,
++    pub accent: u32,
++}
++
++static PALETTE: OnceLock<Option<Palette>> = OnceLock::new();
++
++/// The palette in use, if there is one.
++pub fn palette() -> Option<&'static Palette> {
++    PALETTE.get().and_then(Option::as_ref)
++}
++
++/// Where the palette file is: `WHATSTUI_THEME`, else `theme.toml` in the config folder.
++fn palette_path() -> Option<PathBuf> {
++    if let Some(p) = std::env::var_os("WHATSTUI_THEME").filter(|p| !p.is_empty()) {
++        return Some(PathBuf::from(p));
++    }
++    Some(crate::bridge::config_dir().join("theme.toml")).filter(|p| p.is_file())
++}
++
++/// Reads the palette file, once, at the start. A broken file says why and
++/// goes without (the usual colors).
++pub fn init_palette() {
++    let loaded = palette_path().and_then(|path| match std::fs::read_to_string(&path) {
++        Ok(text) => {
++            let p = parse_palette(&text);
++            if p.is_none() {
++                eprintln!("whatstui: {}: no [palette] with at least bg and fg, using the usual colors", path.display());
++            }
++            p
++        }
++        Err(e) => {
++            eprintln!("whatstui: {}: {e}, using the usual colors", path.display());
++            None
++        }
++    });
++    let _ = PALETTE.set(loaded);
++}
++
++/// `key = "#rrggbb"  # comment` lines; anything else (headers, comments, a
++/// stray gutter) is skipped. `bg` and `fg` are needed; the rest fall back to
++/// shades of those two.
++fn parse_palette(text: &str) -> Option<Palette> {
++    let mut found = std::collections::HashMap::new();
++    for line in text.lines() {
++        let Some((k, v)) = line.split_once('=') else { continue };
++        let key = k.split_whitespace().last().unwrap_or("").trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '_');
++        // The first #rrggbb of the value (a comment's # comes after it).
++        let Some(at) = v.char_indices().find_map(|(i, c)| (c == '#' && v.get(i + 1..i + 7).is_some_and(|h| h.chars().all(|c| c.is_ascii_hexdigit()))).then_some(i)) else { continue };
++        if let Some(c) = hex(&v[at + 1..at + 7]) {
++            found.insert(key.to_string(), c);
++        }
++    }
++    let (bg, fg) = (*found.get("bg")?, *found.get("fg")?);
++    let get = |k: &str, d: u32| found.get(k).copied().unwrap_or(d);
++    let surface = get("surface", mix(bg, fg, 0.1));
++    let blue = get("blue", get("accent", mix(bg, fg, 0.5)));
++    let comment = get("comment", mix(bg, fg, 0.7));
++    Some(Palette {
++        bg,
++        bg_alt: get("bg_alt", mix(bg, fg, 0.05)),
++        surface,
++        overlay: get("overlay", mix(bg, fg, 0.45)),
++        comment,
++        subtext: get("subtext", comment),
++        fg,
++        red: get("red", 0xD2_3F_55),
++        orange: get("orange", 0xD0_7A_2B),
++        yellow: get("yellow", 0xB0_8A_20),
++        green: get("green", 0x3F_8F_4A),
++        cyan: get("cyan", 0x2F_8F_8A),
++        blue,
++        purple: get("purple", 0x8A_5A_B0),
++        pink: get("pink", 0xB0_5A_90),
++        accent: get("accent", blue),
++    })
++}
++
++/// With a palette, the terminal's default background, text and cursor are the
++/// palette's while whatstui runs (so every cell it leaves unpainted is too).
++pub fn apply_terminal() {
++    use std::io::Write;
++    let Some(p) = palette() else { return };
++    let mut out = std::io::stdout();
++    let _ = write!(out, "\x1b]10;#{:06x}\x1b\\\x1b]11;#{:06x}\x1b\\\x1b]12;#{:06x}\x1b\\", p.fg, p.bg, p.accent);
++    let _ = out.flush();
++}
++
++/// Back to the terminal's own.
++pub fn restore_terminal() {
++    use std::io::Write;
++    if palette().is_none() {
++        return;
++    }
++    let mut out = std::io::stdout();
++    let _ = out.write_all(b"\x1b]110\x1b\\\x1b]111\x1b\\\x1b]112\x1b\\");
++    let _ = out.flush();
++}
++
++/// Where the shades of the derived colors go to lighten: white on a dark
++/// background, the text color on a light one.
++fn hi() -> u32 {
++    let bg = BG.load(Ordering::Relaxed);
++    if bg == NONE {
++        return WHITE;
++    }
++    let lum = 0.299 * ((bg >> 16) & 0xFF) as f32 + 0.587 * ((bg >> 8) & 0xFF) as f32 + 0.114 * (bg & 0xFF) as f32;
++    if lum > 127.5 {
++        let fg = FG.load(Ordering::Relaxed);
++        if fg != NONE {
++            fg
++        } else {
++            0
++        }
++    } else {
++        WHITE
++    }
++}
++
++/// A color of the palette, or the interface's usual one without a palette.
++fn pc(f: impl Fn(&Palette) -> u32, usual: Color) -> Color {
++    palette().map_or(usual, |p| rgb(f(p)))
++}
++
++fn dark(c: u32) -> Color {
++    rgb(c)
++}
++
++// ── The interface's fixed colors (WhatsApp Web's dark theme), now from the palette when there is one.
++/// Text.
++pub fn text() -> Color {
++    pc(|p| p.fg, dark(0xFAFAFA))
++}
++/// Previews, the time in bubbles that aren't yours.
++pub fn meta_in() -> Color {
++    pc(|p| p.subtext, dark(0xA7A8A8))
++}
++/// The bubbles of the others.
++pub fn bubble_in() -> Color {
++    pc(|p| p.surface, dark(0x242626))
++}
++/// Monospace and code: a shade off each bubble.
++pub fn code_in() -> Color {
++    pc(|p| mix(p.surface, p.fg, 0.08), dark(0x333636))
++}
++/// The blue ticks of what was read.
++pub fn read_blue() -> Color {
++    pc(|p| p.blue, dark(0x53BDEB))
++}
++/// A verified business's check.
++pub fn check_blue() -> Color {
++    pc(|p| p.blue, dark(0x1D9BF0))
++}
++/// Links in the bubbles of the others.
++pub fn link_in() -> Color {
++    pc(|p| p.blue, dark(0x53BDEB))
++}
++/// Day pills and the panels of the pickers.
++pub fn day_pill() -> Color {
++    pc(|p| p.bg_alt, dark(0x1D1F1F))
++}
++/// The search and message fields.
++pub fn field() -> Color {
++    pc(|p| p.surface, dark(0x242626))
++}
++/// The chat on the cursor.
++pub fn selected() -> Color {
++    pc(|p| p.surface, dark(0x2E2F2F))
++}
++/// A message picked.
++pub fn picked() -> Color {
++    pc(|p| p.surface, dark(0x2E2F2F))
++}
++/// The rule over a business's buttons, on the bubbles of the others.
++pub fn rule_in() -> Color {
++    pc(|p| mix(p.surface, p.overlay, 0.5), dark(0x3A3D3E))
++}
++/// The rule in the emoji panel.
++pub fn panel_rule() -> Color {
++    pc(|p| mix(p.bg_alt, p.overlay, 0.5), dark(0x2E2F2F))
++}
++/// WhatsApp's red: a business that's closed, delete.
++pub fn closed() -> Color {
++    pc(|p| p.red, dark(0xF15C6D))
++}
++/// Orange.
++pub fn orange() -> Color {
++    pc(|p| p.orange, dark(0xFF9F1C))
++}
++/// The play button.
++pub fn play() -> Color {
++    pc(|p| p.subtext, dark(0xC5CDD1))
++}
++/// What the pointer is over in a panel.
++pub fn hover() -> Color {
++    pc(|p| p.surface, dark(0x3B3D3D))
++}
++/// A key's cap in the shortcuts and the viewer.
++pub fn key() -> Color {
++    pc(|p| p.surface, dark(0x3B3E3E))
++}
++/// Behind a picture in the viewer.
++pub fn backdrop() -> Color {
++    pc(|p| p.bg, dark(0x0B0E0F))
++}
++/// The menus and popups.
++pub fn menu_bg() -> Color {
++    pc(|p| p.bg_alt, dark(0x233138))
++}
++/// The row of a menu the pointer is over.
++pub fn menu_hover() -> Color {
++    pc(|p| p.surface, dark(0x182229))
++}
++/// The edge of a card.
++pub fn card_edge() -> Color {
++    pc(|p| p.overlay, dark(0x555858))
++}
++/// The ring around a big emoji.
++pub fn ring() -> Color {
++    pc(|p| p.subtext, dark(0xD1D7DB))
++}
++/// The account menu's row that's open.
++pub fn opened() -> Color {
++    pc(|p| p.surface, Color::Indexed(236))
++}
++/// Dim text: shortcuts, dates, placeholders.
++pub fn comment() -> Color {
++    pc(|p| p.comment, Color::DarkGray)
++}
++/// Errors.
++pub fn red() -> Color {
++    pc(|p| p.red, Color::Red)
++}
++/// Warnings.
++pub fn yellow() -> Color {
++    pc(|p| p.yellow, Color::Yellow)
++}
++/// Text over the accent: the palette's background, or `usual`.
++pub fn on_accent(usual: Color) -> Color {
++    pc(|p| p.bg, usual)
++}
++/// The colors a group gives its members' names.
++pub fn names() -> [Color; 8] {
++    match palette() {
++        Some(p) => [p.pink, p.blue, p.green, p.purple, p.orange, p.cyan, p.yellow, p.red].map(rgb),
++        None => [0xE57A5F, 0x53BDEB, 0xA5B337, 0xE58EE9, 0xF5B041, 0x06CF9C, 0xA791FF, 0xFF728E].map(rgb),
++    }
++}
++/// The attach menu's icons.
++pub fn pick_document() -> Color {
++    pc(|p| p.purple, dark(0x7F66FF))
++}
++pub fn pick_media() -> Color {
++    pc(|p| p.blue, dark(0x007BFC))
++}
++pub fn pick_audio() -> Color {
++    pc(|p| p.orange, dark(0xFA6533))
++}
++pub fn pick_none() -> Color {
++    Color::Reset
+ }
+ 
+ fn hex(s: &str) -> Option<u32> {
+@@ -153,7 +436,10 @@ impl Watch {
+     /// the terminal asked for its colors.
+     pub fn start() -> Watch {
+         let mut w = Watch { path: None, stamp: None, at: Instant::now() };
+-        if !w.reload() {
++        if let Some(p) = palette() {
++            set(p.blue, p.bg);
++            FG.store(p.fg, Ordering::Relaxed);
++        } else if !w.reload() {
+             if let Some((g, bg, fg)) = ask_terminal() {
+                 set(g, bg);
+                 if let Some(fg) = fg {
+@@ -253,3 +539,22 @@ fn ask_terminal() -> Option<(u32, u32, Option<u32>)> {
+ fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+     hay.windows(needle.len()).position(|w| w == needle)
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn palette_as_pasted() {
++        let text = "   4 │\n   5 │ [palette]\n   6 │ bg = \"`#dcddea`\"       # fondo\n   7 │ bg_alt = \"#d5d7e7\"   # popups\n  12 │ fg = \"#292b45\"       # texto\n  18 │ blue = \"#4c59a3\"     # NORMAL\n  21 │ accent = \"#5058b1\"   # panel activo\n";
++        let p = parse_palette(text).expect("palette");
++        assert_eq!((p.bg, p.bg_alt, p.fg, p.blue, p.accent), (0xdcddea, 0xd5d7e7, 0x292b45, 0x4c59a3, 0x5058b1));
++        // What isn't given falls back to shades of bg and fg.
++        assert_eq!(p.surface, mix(0xdcddea, 0x292b45, 0.1));
++    }
++
++    #[test]
++    fn palette_needs_bg_and_fg() {
++        assert!(parse_palette("[palette]\nbg = \"#000000\"\n").is_none());
++    }
++}
+diff --git a/src/ui.rs b/src/ui.rs
+index f20f15a..d9e01c5 100644
+--- a/src/ui.rs
++++ b/src/ui.rs
+@@ -18,28 +18,6 @@ use unicode_width::UnicodeWidthStr;
+ 
+ // WhatsApp Web's dark theme; the greens follow the terminal's (`theme`).
+ pub(crate) use crate::theme::{bubble_out, chip_on, chip_on_text, code_out, green, link_out, meta_out, rule_out};
+-const BUBBLE_IN: Color = Color::Rgb(0x24, 0x26, 0x26);
+-/// Monospace and code: a shade off each bubble, as on WhatsApp Web.
+-const CODE_IN: Color = Color::Rgb(0x33, 0x36, 0x36);
+-pub(crate) const TEXT: Color = Color::Rgb(0xFA, 0xFA, 0xFA);
+-/// 60% white over each bubble.
+-pub(crate) const META_IN: Color = Color::Rgb(0xA7, 0xA8, 0xA8);
+-const READ_BLUE: Color = Color::Rgb(0x53, 0xBD, 0xEB);
+-/// Links: WhatsApp's blue on the grey bubbles, a light green on our own.
+-pub(crate) const LINK_IN: Color = Color::Rgb(0x53, 0xBD, 0xEB);
+-pub(crate) const DAY_PILL: Color = Color::Rgb(0x1D, 0x1F, 0x1F);
+-pub(crate) const FIELD: Color = Color::Rgb(0x24, 0x26, 0x26);
+-pub(crate) const SELECTED: Color = Color::Rgb(0x2E, 0x2F, 0x2F);
+-const NAMES: [Color; 8] = [
+-    Color::Rgb(0xE5, 0x7A, 0x5F),
+-    Color::Rgb(0x53, 0xBD, 0xEB),
+-    Color::Rgb(0xA5, 0xB3, 0x37),
+-    Color::Rgb(0xE5, 0x8E, 0xE9),
+-    Color::Rgb(0xF5, 0xB0, 0x41),
+-    Color::Rgb(0x06, 0xCF, 0x9C),
+-    Color::Rgb(0xA7, 0x91, 0xFF),
+-    Color::Rgb(0xFF, 0x72, 0x8E),
+-];
+ 
+ // Nerd Font half circles: the rounded ends of a one-row pill.
+ pub(crate) const CAP_L: &str = "\u{e0b6}";
+@@ -55,23 +33,18 @@ const DOWN: &str = "\u{f107}";
+ const UP: &str = "\u{f106}";
+ /// WhatsApp's check by a verified business's name, and by its own.
+ const CHECK: &str = "\u{f0791}";
+-const CHECK_BLUE: Color = Color::Rgb(0x1D, 0x9B, 0xF0);
+-/// The rule over a business's buttons, on each bubble.
+-const RULE_IN: Color = Color::Rgb(0x3A, 0x3D, 0x3E);
+ const LINK_ICON: &str = "\u{f08e}";
+ const REPLY_ICON: &str = "\u{f112}";
+ const CALL_ICON: &str = "\u{f095}";
+ const VIDEO_CALL_ICON: &str = "\u{f03d}";
+ const COPY_ICON: &str = "\u{f0c5}";
+ const LIST_ICON: &str = "\u{f03a}";
+-/// WhatsApp's red, for a business that's closed.
+-const CLOSED: Color = Color::Rgb(0xF1, 0x5C, 0x6D);
+ 
+ /// The info panel's narrowest beside the conversation, slick's profile's.
+ const PANEL: u16 = 44;
+ 
+ pub(crate) fn dim() -> Style {
+-    Style::new().fg(Color::DarkGray)
++    Style::new().fg(crate::theme::comment())
+ }
+ 
+ fn pill(text: String, fg: Color, bg: Color) -> Vec<Span<'static>> {
+@@ -225,9 +198,9 @@ fn draw_tall_field(f: &mut Frame, app: &mut App, x: u16, y: u16, cols: u16, cap:
+     // (row of the picture, first cell, cells across, row on screen).
+     let pieces = [(0u32, 0u16, cols, y - 1), (1, 0, cap, y), (1, cols - cap, cap, y), (2, 0, cols, y + 1)];
+     for (row, col, n, at) in pieces {
+-        let key = (format!("field-{row}-{col}-{cols}-{:?}", rgb(FIELD)), n, 1);
++        let key = (format!("field-{row}-{col}-{cols}-{:?}", rgb(crate::theme::field())), n, 1);
+         if !app.protocols.contains_key(&key) {
+-            let pill = field_picture(rgb(FIELD), cols as u32 * w, h);
++            let pill = field_picture(rgb(crate::theme::field()), cols as u32 * w, h);
+             let piece = image::imageops::crop_imm(&pill, col as u32 * w, row * h, n as u32 * w, h).to_image();
+             let Ok(p) = picker.new_protocol(DynamicImage::ImageRgba8(piece), Rect::new(0, 0, n, 1).into(), Resize::Fit(None)) else { continue };
+             app.protocols.insert(key.clone(), p);
+@@ -276,7 +249,7 @@ fn draw_newest_btn(f: &mut Frame, app: &mut App, r: Rect) -> bool {
+             let k = (((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+             ((px - x0 - k * dx).powi(2) + (py - y0 - k * dy).powi(2)).sqrt()
+         };
+-        let (bg, fg) = (rgb(RULE_IN), rgb(META_IN));
++        let (bg, fg) = (rgb(crate::theme::rule_in()), rgb(crate::theme::meta_in()));
+         let mut img = RgbaImage::new(pw, ph);
+         for (x, y, p) in img.enumerate_pixels_mut() {
+             let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
+@@ -568,7 +541,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
+         Phase::Dead(why) => center(
+             f,
+             area,
+-            vec![Line::from(why.clone()).red(), Line::default(), Line::from(tr!("r restarts · q quits", "r reinicia · q sai")).style(dim())],
++            vec![Line::from(why.clone()).style(Style::new().fg(crate::theme::red())), Line::default(), Line::from(tr!("r restarts · q quits", "r reinicia · q sai")).style(dim())],
+         ),
+         _ => center(f, area, vec![Line::from(vec![Span::styled("WhatsTUI", Style::new().fg(green()).bold()), Span::raw(tr!("  connecting to WhatsApp…", "  conectando ao WhatsApp…"))])]),
+     }
+@@ -767,7 +740,7 @@ fn main_view(f: &mut Frame, app: &mut App, area: Rect) {
+     crate::chatmenu::draw(f, app);
+     crate::account::draw(f, app);
+     // Last, so only what's still a link on screen becomes one for the terminal.
+-    let is_link = |c: &ratatui::buffer::Cell| c.modifier.contains(Modifier::UNDERLINED) && (c.fg == LINK_IN || c.fg == link_out());
++    let is_link = |c: &ratatui::buffer::Cell| c.modifier.contains(Modifier::UNDERLINED) && (c.fg == crate::theme::link_in() || c.fg == link_out());
+     for (r, url) in &app.msg_links {
+         crate::links::osc8(f.buffer_mut(), *r, url, is_link);
+     }
+@@ -793,18 +766,18 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
+     let inside = (field_w + 2).saturating_sub(2 * cap);
+     let searching = app.focus == Focus::Search;
+     let (text, fg) = if app.search.is_empty() && !searching {
+-        (tr!("Search or start a new chat", "Pesquisar ou começar uma nova conversa").to_string(), META_IN)
++        (tr!("Search or start a new chat", "Pesquisar ou começar uma nova conversa").to_string(), crate::theme::meta_in())
+     } else {
+-        (app.search.clone(), TEXT)
++        (app.search.clone(), crate::theme::text())
+     };
+-    let icon_fg = if searching { green() } else { META_IN };
++    let icon_fg = if searching { green() } else { crate::theme::meta_in() };
+     let text = truncate(&text, inside.saturating_sub(4));
+     let pad = inside.saturating_sub(3 + text.width());
+-    let end = |glyph| if tall.is_some() { Span::raw(" ".repeat(cap)) } else { Span::styled(glyph, Style::new().fg(FIELD)) };
++    let end = |glyph| if tall.is_some() { Span::raw(" ".repeat(cap)) } else { Span::styled(glyph, Style::new().fg(crate::theme::field())) };
+     let mut search = vec![Span::raw(" "), end(CAP_L)];
+-    search.push(Span::styled(format!("{SEARCH}  "), Style::new().fg(icon_fg).bg(FIELD)));
+-    search.push(Span::styled(text, Style::new().fg(fg).bg(FIELD)));
+-    search.push(Span::styled(" ".repeat(pad), Style::new().bg(FIELD)));
++    search.push(Span::styled(format!("{SEARCH}  "), Style::new().fg(icon_fg).bg(crate::theme::field())));
++    search.push(Span::styled(text, Style::new().fg(fg).bg(crate::theme::field())));
++    search.push(Span::styled(" ".repeat(pad), Style::new().bg(crate::theme::field())));
+     search.push(end(CAP_R));
+ 
+     // The chips: All, Unread, Favorites, Groups. Unread counts the list shown.
+@@ -821,7 +794,7 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
+     // Four of them: without the space inside the pills when the column is narrow.
+     let tight = 1 + chips.iter().map(|(_, l)| l.width() + 5).sum::<usize>() > area.width as usize;
+     for (filter, label) in chips {
+-        let (fg, bg) = if app.filter == filter { (chip_on_text(), chip_on()) } else { (META_IN, FIELD) };
++        let (fg, bg) = if app.filter == filter { (chip_on_text(), chip_on()) } else { (crate::theme::meta_in(), crate::theme::field()) };
+         let text = if tight { label } else { format!(" {label} ") };
+         let w = text.width() as u16 + 2;
+         if x + w <= area.right() {
+@@ -858,7 +831,7 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
+     let items = app.items();
+     if items.is_empty() {
+         let msg = if app.filter == Filter::All && !app.archived { tr!("No chats yet", "Nenhuma conversa ainda") } else { tr!("Nothing found", "Nada encontrado") };
+-        f.render_widget(Paragraph::new(format!(" {msg}")).style(Style::new().fg(META_IN)), list);
++        f.render_widget(Paragraph::new(format!(" {msg}")).style(Style::new().fg(crate::theme::meta_in())), list);
+         return;
+     }
+     let cur = app.cursor_index(&items);
+@@ -905,14 +878,14 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
+         let on = key.is_some() && key == lit;
+         match item {
+             Item::Header(t) => lines.push(Line::from(Span::styled(format!(" {t}"), Style::new().fg(green())))),
+-            Item::Info(t) => lines.push(Line::from(Span::styled(format!(" {t}"), Style::new().fg(META_IN)))),
++            Item::Info(t) => lines.push(Line::from(Span::styled(format!(" {t}"), Style::new().fg(crate::theme::meta_in())))),
+             Item::Archived => {
+                 // How many archived chats wait, green while any does.
+                 let n = app.chats.iter().filter(|c| c.archived && c.unread > 0).count();
+-                let count = Span::styled(n.to_string(), Style::new().fg(if n > 0 { green() } else { META_IN }));
+-                lines.push(lead_row(crate::chatmenu::ARCHIVE, Span::styled(tr!("Archived", "Arquivadas"), Style::new().fg(TEXT)), Some(count), width, avatar_w, on));
++                let count = Span::styled(n.to_string(), Style::new().fg(if n > 0 { green() } else { crate::theme::meta_in() }));
++                lines.push(lead_row(crate::chatmenu::ARCHIVE, Span::styled(tr!("Archived", "Arquivadas"), Style::new().fg(crate::theme::text())), Some(count), width, avatar_w, on));
+             }
+-            Item::Back => lines.push(lead_row("←", Span::styled(tr!("Archived", "Arquivadas"), Style::new().fg(TEXT).bold()), None, width, avatar_w, on)),
++            Item::Back => lines.push(lead_row("←", Span::styled(tr!("Archived", "Arquivadas"), Style::new().fg(crate::theme::text()).bold()), None, width, avatar_w, on)),
+             Item::Chat(c) => {
+                 lines.extend(chat_item(c, width, avatar_w, on, app.typing.contains_key(&c.jid), app.draft_line(&c.jid)));
+                 pictures.push((y, c.jid.clone(), c.group));
+@@ -923,14 +896,14 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
+                 }
+             }
+             Item::Contact(c) => {
+-                lines.extend(contact_item(&c.name, &phone(&c.jid), Style::new().fg(META_IN), width, avatar_w, on));
++                lines.extend(contact_item(&c.name, &phone(&c.jid), Style::new().fg(crate::theme::meta_in()), width, avatar_w, on));
+                 pictures.push((y, c.jid.clone(), false));
+             }
+             Item::Number(n) => {
+                 let (sub, style) = if n.exists {
+                     (tr!("Start a chat", "Começar uma conversa"), Style::new().fg(green()))
+                 } else {
+-                    (tr!("This number isn't on WhatsApp", "Este número não está no WhatsApp"), Style::new().fg(META_IN))
++                    (tr!("This number isn't on WhatsApp", "Este número não está no WhatsApp"), Style::new().fg(crate::theme::meta_in()))
+                 };
+                 lines.extend(contact_item(&phone(&n.jid), sub, style, width, avatar_w, on));
+                 pictures.push((y, n.jid.clone(), false));
+@@ -941,7 +914,7 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
+             }
+         }
+         // The rest of its rows, air under the two lines.
+-        let bg = if on { Style::new().bg(SELECTED) } else { Style::new() };
++        let bg = if on { Style::new().bg(crate::theme::selected()) } else { Style::new() };
+         while lines.len() < (y + h - list.y) as usize {
+             lines.push(Line::from(" ".repeat(width)).style(bg));
+         }
+@@ -974,9 +947,9 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
+         for x in x0..x0 + cols {
+             f.buffer_mut()[(x, below)].set_bg(Color::Reset);
+         }
+-        draw_deco(f, app, Deco::Edge(true, cols, SELECTED), x0, below);
++        draw_deco(f, app, Deco::Edge(true, cols, crate::theme::selected()), x0, below);
+         if top > inner.y && blank(f, top - 1) {
+-            draw_deco(f, app, Deco::Edge(false, cols, SELECTED), x0, top - 1);
++            draw_deco(f, app, Deco::Edge(false, cols, crate::theme::selected()), x0, top - 1);
+         }
+     }
+     if let Some((w, _)) = cells {
+@@ -1003,13 +976,13 @@ pub(crate) fn display_name(name: &str, jid: &str) -> String {
+ /// A one-line row with an icon where the pictures go, its text and, at the
+ /// right, `right`: "Arquivadas" and its count, "← Arquivadas".
+ fn lead_row(icon: &str, text: Span<'static>, right: Option<Span<'static>>, width: usize, avatar: Option<u16>, lit: bool) -> Line<'static> {
+-    let bg = if lit { Style::new().bg(SELECTED) } else { Style::new() };
++    let bg = if lit { Style::new().bg(crate::theme::selected()) } else { Style::new() };
+     // The icon in the middle of the picture's column.
+     let (before, after) = match avatar {
+         Some(w) => (1 + (w as usize).saturating_sub(1) / 2, (w as usize + 2).saturating_sub(2 + (w as usize).saturating_sub(1) / 2)),
+         None => (1, 2),
+     };
+-    let mut spans = vec![Span::raw(" ".repeat(before)), Span::styled(icon.to_string(), Style::new().fg(META_IN)), Span::raw(" ".repeat(after.max(1))), text];
++    let mut spans = vec![Span::raw(" ".repeat(before)), Span::styled(icon.to_string(), Style::new().fg(crate::theme::meta_in())), Span::raw(" ".repeat(after.max(1))), text];
+     let right_w = right.as_ref().map_or(0, |r| r.content.width());
+     let used: usize = spans.iter().map(|s| s.content.width()).sum();
+     spans.push(Span::raw(" ".repeat(width.saturating_sub(used + right_w + 1))));
+@@ -1028,14 +1001,14 @@ fn lead(avatar: Option<u16>) -> String {
+ 
+ /// A contact (or a typed number) found by the search: a name and a line under it.
+ fn contact_item(title: &str, sub: &str, sub_style: Style, width: usize, avatar: Option<u16>, lit: bool) -> [Line<'static>; 2] {
+-    let bg = if lit { Style::new().bg(SELECTED) } else { Style::new() };
++    let bg = if lit { Style::new().bg(crate::theme::selected()) } else { Style::new() };
+     let lead = lead(avatar);
+     let inner = width.saturating_sub(lead.width() + 1);
+     let pad = |s: &str| " ".repeat(inner.saturating_sub(s.width()) + 1);
+     let title = truncate(title, inner);
+     let sub = truncate(sub, inner);
+     [
+-        Line::from(vec![Span::raw(lead.clone()), Span::styled(title.clone(), Style::new().fg(TEXT)), Span::raw(pad(&title))]).style(bg),
++        Line::from(vec![Span::raw(lead.clone()), Span::styled(title.clone(), Style::new().fg(crate::theme::text())), Span::raw(pad(&title))]).style(bg),
+         Line::from(vec![Span::raw(lead), Span::styled(sub.clone(), sub_style), Span::raw(pad(&sub))]).style(bg),
+     ]
+ }
+@@ -1043,16 +1016,16 @@ fn contact_item(title: &str, sub: &str, sub_style: Style, width: usize, avatar:
+ /// A message the search found: its chat and date, then the text around the
+ /// match, the match in green.
+ fn message_item(m: &Msg, chat: &str, query: &str, width: usize, lit: bool) -> [Line<'static>; 2] {
+-    let bg = if lit { Style::new().bg(SELECTED) } else { Style::new() };
++    let bg = if lit { Style::new().bg(crate::theme::selected()) } else { Style::new() };
+     let inner = width.saturating_sub(3);
+     let date = short_time(m.ts);
+     let name = truncate(chat, inner.saturating_sub(date.width() + 1));
+     let gap = inner.saturating_sub(name.width() + date.width());
+     let top = Line::from(vec![
+         Span::raw("  "),
+-        Span::styled(name, Style::new().fg(TEXT)),
++        Span::styled(name, Style::new().fg(crate::theme::text())),
+         Span::raw(" ".repeat(gap)),
+-        Span::styled(date, Style::new().fg(META_IN)),
++        Span::styled(date, Style::new().fg(crate::theme::meta_in())),
+         Span::raw(" "),
+     ])
+     .style(bg);
+@@ -1075,7 +1048,7 @@ fn message_item(m: &Msg, chat: &str, query: &str, width: usize, lit: bool) -> [L
+         shown.insert(0, '…');
+     }
+     let shown = truncate(&shown, room);
+-    let plain = Style::new().fg(META_IN);
++    let plain = Style::new().fg(crate::theme::meta_in());
+     match at {
+         Some(i) => {
+             let rel = i - start + usize::from(start > 0);
+@@ -1099,39 +1072,39 @@ const TICK_SLOT: &str = "\u{2800}\u{2800}";
+ 
+ fn ticks(status: u8) -> (&'static str, Color) {
+     match status {
+-        0 => ("◷", META_IN),
+-        1 => ("✓", META_IN),
+-        2 => ("✓✓", META_IN),
+-        _ => ("✓✓", READ_BLUE),
++        0 => ("◷", crate::theme::meta_in()),
++        1 => ("✓", crate::theme::meta_in()),
++        2 => ("✓✓", crate::theme::meta_in()),
++        _ => ("✓✓", crate::theme::read_blue()),
+     }
+ }
+ 
+ fn chat_item(c: &Chat, width: usize, avatar: Option<u16>, lit: bool, typing: bool, draft: Option<String>) -> [Line<'static>; 2] {
+-    let bg = if lit { Style::new().bg(SELECTED) } else { Style::new() };
++    let bg = if lit { Style::new().bg(crate::theme::selected()) } else { Style::new() };
+     let lead = lead(avatar);
+     let unread = c.unread > 0;
+     let time = short_time(c.last_ts);
+     let inner = width.saturating_sub(lead.width() + 1);
+ 
+-    let name_style = if unread { Style::new().fg(TEXT).bold() } else { Style::new().fg(TEXT) };
++    let name_style = if unread { Style::new().fg(crate::theme::text()).bold() } else { Style::new().fg(crate::theme::text()) };
+     // The lit row's chevron after the time, as WhatsApp Web's on hover: its menu.
+     let chevron = if lit { format!(" {DOWN}") } else { String::new() };
+     let name = truncate(&display_name(&c.name, &c.jid), inner.saturating_sub(time.width() + chevron.width() + 1));
+     let gap = inner.saturating_sub(name.width() + time.width() + chevron.width());
+-    let time_style = if unread && !c.muted { Style::new().fg(green()) } else { Style::new().fg(META_IN) };
++    let time_style = if unread && !c.muted { Style::new().fg(green()) } else { Style::new().fg(crate::theme::meta_in()) };
+     let top = Line::from(vec![
+         Span::raw(lead.clone()),
+         Span::styled(name, name_style),
+         Span::raw(" ".repeat(gap)),
+         Span::styled(time, time_style),
+-        Span::styled(chevron, Style::new().fg(META_IN)),
++        Span::styled(chevron, Style::new().fg(crate::theme::meta_in())),
+         Span::raw(" "),
+     ])
+     .style(bg);
+ 
+     // At the preview's end, as on WhatsApp Web: muted, pinned, the count.
+     let mut right: Vec<Span> = Vec::new();
+-    let icon = Style::new().fg(META_IN);
++    let icon = Style::new().fg(crate::theme::meta_in());
+     for (on, glyph) in [(c.muted, crate::chatmenu::MUTED), (c.pinned, crate::chatmenu::PINNED)] {
+         if on {
+             if !right.is_empty() {
+@@ -1144,8 +1117,8 @@ fn chat_item(c: &Chat, width: usize, avatar: Option<u16>, lit: bool, typing: boo
+         if !right.is_empty() {
+             right.push(Span::raw(" "));
+         }
+-        let badge = if c.muted { META_IN } else { green() };
+-        right.extend(pill(c.unread.to_string(), Color::Black, badge));
++        let badge = if c.muted { crate::theme::meta_in() } else { green() };
++        right.extend(pill(c.unread.to_string(), crate::theme::on_accent(Color::Black), badge));
+     }
+     let right_w: usize = right.iter().map(|s| s.content.width()).sum();
+     let mut left: Vec<Span> = vec![Span::raw(lead)];
+@@ -1156,17 +1129,17 @@ fn chat_item(c: &Chat, width: usize, avatar: Option<u16>, lit: bool, typing: boo
+         // What was left unsent, in place of the last message, as on the Web.
+         let label = tr!("Draft: ", "Rascunho: ");
+         left.push(Span::styled(truncate(label, room), Style::new().fg(green()).bold()));
+-        left.push(Span::styled(truncate(&d, room.saturating_sub(label.width())), Style::new().fg(META_IN)));
++        left.push(Span::styled(truncate(&d, room.saturating_sub(label.width())), Style::new().fg(crate::theme::meta_in())));
+     } else {
+         let mut room = room;
+         if c.from_me && !c.preview.is_empty() {
+             // An avatar means pictures: the ticks are drawn over blanks.
+-            let (t, color) = if avatar.is_some() { (TICK_SLOT, META_IN) } else { ticks(c.status) };
++            let (t, color) = if avatar.is_some() { (TICK_SLOT, crate::theme::meta_in()) } else { ticks(c.status) };
+             left.push(Span::styled(t, Style::new().fg(color)));
+             left.push(Span::raw(" "));
+             room = room.saturating_sub(t.width() + 1);
+         }
+-        let style = if unread { Style::new().fg(TEXT) } else { Style::new().fg(META_IN) };
++        let style = if unread { Style::new().fg(crate::theme::text()) } else { Style::new().fg(crate::theme::meta_in()) };
+         left.extend(crate::markup::line(&c.preview, room, style));
+     }
+     let used: usize = left.iter().map(|s| s.content.width()).sum();
+@@ -1243,18 +1216,18 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
+     let sub = match app.typing.get(&jid) {
+         Some((who, _)) if group => Span::styled(tr!(format!("{who} is typing…"), format!("{who} está digitando…")), Style::new().fg(green())),
+         Some(_) => Span::styled(tr!("typing…", "digitando…"), Style::new().fg(green())),
+-        None if jid == "0@s.whatsapp.net" => Span::styled(tr!("Official WhatsApp account", "Conta oficial do WhatsApp"), Style::new().fg(META_IN)),
+-        None if group => Span::styled(tr!("click here for group info", "clique para ver os dados do grupo"), Style::new().fg(META_IN)),
+-        None if name == number => Span::styled(tr!("click here for contact info", "clique para ver os dados do contato"), Style::new().fg(META_IN)),
+-        None => Span::styled(number, Style::new().fg(META_IN)),
++        None if jid == "0@s.whatsapp.net" => Span::styled(tr!("Official WhatsApp account", "Conta oficial do WhatsApp"), Style::new().fg(crate::theme::meta_in())),
++        None if group => Span::styled(tr!("click here for group info", "clique para ver os dados do grupo"), Style::new().fg(crate::theme::meta_in())),
++        None if name == number => Span::styled(tr!("click here for contact info", "clique para ver os dados do contato"), Style::new().fg(crate::theme::meta_in())),
++        None => Span::styled(number, Style::new().fg(crate::theme::meta_in())),
+     };
+     // The check after the name, as WhatsApp Web marks itself and verified businesses.
+     let verified = jid == "0@s.whatsapp.net" || chat.as_ref().is_some_and(|c| c.verified);
+-    let check = if verified { Span::styled(format!(" {CHECK}"), Style::new().fg(CHECK_BLUE)) } else { Span::raw("") };
++    let check = if verified { Span::styled(format!(" {CHECK}"), Style::new().fg(crate::theme::check_blue())) } else { Span::raw("") };
+     let pad = " ".repeat(indent as usize);
+     f.render_widget(
+         Paragraph::new(vec![
+-            Line::from(vec![Span::raw(pad.clone()), Span::styled(name, Style::new().fg(TEXT).bold()), check]),
++            Line::from(vec![Span::raw(pad.clone()), Span::styled(name, Style::new().fg(crate::theme::text()).bold()), check]),
+             Line::from(vec![Span::raw(pad), sub]),
+             Line::from("─".repeat(header.width as usize)).style(dim()),
+         ]),
+@@ -1414,7 +1387,7 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
+         if !draw_newest_btn(f, app, r) {
+             let label = format!(" {DOWN} ");
+             let r = Rect { y: r.y + 1, width: label.width() as u16 + 2, height: 1, ..r };
+-            f.render_widget(Paragraph::new(Line::from(pill(label, META_IN, RULE_IN))), r);
++            f.render_widget(Paragraph::new(Line::from(pill(label, crate::theme::meta_in(), crate::theme::rule_in()))), r);
+         }
+         app.newest_btn = r;
+     }
+@@ -1432,7 +1405,7 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
+     } else {
+         // Like WhatsApp: no box, just why.
+         let r = Rect { y: input.y + 1, height: 1, ..input };
+-        f.render_widget(Paragraph::new(read_only).style(Style::new().fg(META_IN)).alignment(Alignment::Center), r);
++        f.render_widget(Paragraph::new(read_only).style(Style::new().fg(crate::theme::meta_in())).alignment(Alignment::Center), r);
+     }
+ }
+ 
+@@ -1455,7 +1428,7 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
+     let h = (area.height as usize).saturating_sub(4 + strip as usize).max(1);
+     let first = (crow + 1).saturating_sub(h);
+ 
+-    let field = Style::new().fg(TEXT).bg(FIELD);
++    let field = Style::new().fg(crate::theme::text()).bg(crate::theme::field());
+     // The padding rows' end cells stay bare: the pictures round them.
+     let edge = if rounded { Style::new() } else { field };
+     let padding = Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(box_w.saturating_sub(2)), field), Span::styled(" ", edge)]);
+@@ -1476,7 +1449,7 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
+     let n = shown.len();
+     let mut lines = vec![Line::default(), padding.clone()];
+     lines.extend((0..strip).map(|_| Line::from(Span::styled(" ".repeat(box_w), field))));
+-    let icon = Style::new().fg(META_IN).bg(FIELD);
++    let icon = Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field());
+     for (i, row) in shown.into_iter().enumerate() {
+         let icons = if i == 0 {
+             vec![Span::styled(format!("{CLIP}  "), icon), Span::styled(format!("{SMILEY}  "), icon)]
+@@ -1495,9 +1468,9 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
+             } else {
+                 tr!("Type a message (Tab)", "Digite uma mensagem (Tab)")
+             };
+-            vec![Span::styled(truncate(hint, width), Style::new().fg(META_IN).bg(FIELD))]
++            vec![Span::styled(truncate(hint, width), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field()))]
+         } else {
+-            crate::markup::typed_row(row, starts[first + i], &looks, field, CODE_IN, META_IN)
++            crate::markup::typed_row(row, starts[first + i], &looks, field, crate::theme::code_in(), crate::theme::meta_in())
+         };
+         let pad = width.saturating_sub(row_width(&text));
+         let mut spans = vec![Span::styled("   ", field)];
+@@ -1509,7 +1482,7 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
+     lines.push(padding);
+     f.render_widget(Paragraph::new(lines), Rect { x, width: box_w as u16, ..area });
+     if rounded {
+-        for (row, col, d) in box_corners(1, n + 2 + strip as usize, 0, box_w, FIELD, 0) {
++        for (row, col, d) in box_corners(1, n + 2 + strip as usize, 0, box_w, crate::theme::field(), 0) {
+             draw_deco(f, app, d, x + col as u16, area.y + row as u16);
+         }
+     }
+@@ -1577,7 +1550,7 @@ pub(crate) fn caret_pos(s: &str, caret: usize, width: usize) -> (usize, usize) {
+ 
+ /// The color a group gives a member's name, theirs in every message and quote.
+ pub(crate) fn name_color(jid: &str) -> Color {
+-    NAMES[jid.bytes().fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize)) % NAMES.len()]
++    crate::theme::names()[jid.bytes().fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize)) % 8]
+ }
+ 
+ /// The conversation as bubbles, a blank row between them. With pictures
+@@ -1644,8 +1617,6 @@ struct AudioSpot {
+     secs: u32,
+ }
+ 
+-const ORANGE: Color = Color::Rgb(0xFF, 0x9F, 0x1C);
+-const PLAY: Color = Color::Rgb(0xC5, 0xCD, 0xD1);
+ const MIC: &str = "\u{f130}";
+ const HEADPHONES: &str = "\u{f025}";
+ const PLAY_GLYPH: &str = "\u{f04b}";
+@@ -1671,17 +1642,17 @@ fn audio_rows(a: &Audio, now: Option<&Now>, from_me: bool, bg: Color, meta_fg: C
+     let icon = match cell {
+         Some(_) => blank(icon_w),
+         None if a.ptt => Span::styled(MIC, on(green())),
+-        None => Span::styled(HEADPHONES, on(ORANGE)),
++        None => Span::styled(HEADPHONES, on(crate::theme::orange())),
+     };
+     let state = now.map(|n| n.state);
+     let button = match state {
+         Some(State::Loading) => {
+             let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis());
+-            Span::styled(format!("{} ", SPIN[(ms / 100) as usize % SPIN.len()]), on(PLAY))
++            Span::styled(format!("{} ", SPIN[(ms / 100) as usize % SPIN.len()]), on(crate::theme::play()))
+         }
+         _ if cell.is_some() => blank(2),
+-        Some(State::Playing) => Span::styled(format!("{PAUSE_GLYPH} "), on(PLAY)),
+-        _ => Span::styled(format!("{PLAY_GLYPH} "), on(if a.playable { PLAY } else { meta_fg })),
++        Some(State::Playing) => Span::styled(format!("{PAUSE_GLYPH} "), on(crate::theme::play())),
++        _ => Span::styled(format!("{PLAY_GLYPH} "), on(if a.playable { crate::theme::play() } else { meta_fg })),
+     };
+     // mpv's length once it's playing: the message's is rounded, or missing.
+     let dur = now.map(|n| n.dur).filter(|&d| d > 0.0).unwrap_or(a.secs as f64);
+@@ -1691,7 +1662,7 @@ fn audio_rows(a: &Audio, now: Option<&Now>, from_me: bool, bg: Color, meta_fg: C
+         _ => 0.0,
+     };
+     let knob = (frac * (track_w - 1) as f64).round() as usize;
+-    let accent = if from_me { link_out() } else { LINK_IN };
++    let accent = if from_me { link_out() } else { crate::theme::link_in() };
+     // A cell of padding on each side: a player wants more room than text.
+     let mut top = vec![blank(1), icon, blank(1), button, blank(1)];
+     top.push(Span::styled("━".repeat(knob), on(accent)));
+@@ -1742,7 +1713,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
+             let pad = width.saturating_sub(label.width() + 2) / 2;
+             out.push(Line::default());
+             let mut spans = vec![Span::raw(" ".repeat(pad))];
+-            spans.extend(pill(label, META_IN, DAY_PILL));
++            spans.extend(pill(label, crate::theme::meta_in(), crate::theme::day_pill()));
+             out.push(Line::from(spans));
+             prev_day = Some(day);
+             prev_sender = None;
+@@ -1779,13 +1750,13 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
+                 name_at = Some((out.len(), left, shown.width()));
+                 out.push(Line::from(vec![Span::raw(" ".repeat(left)), Span::styled(shown, name)]));
+             }
+-            let mut stamp = vec![Span::styled(format!(" {}", t.format("%H:%M")), Style::new().fg(META_IN).bg(DAY_PILL))];
++            let mut stamp = vec![Span::styled(format!(" {}", t.format("%H:%M")), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill()))];
+             // Big emojis only come with pictures: the ticks are one, over blanks.
+             let tick_col = row_width(&stamp);
+             if m.from_me {
+-                stamp.push(Span::styled(" ".repeat(crate::ticks::CELLS as usize), Style::new().bg(DAY_PILL)));
++                stamp.push(Span::styled(" ".repeat(crate::ticks::CELLS as usize), Style::new().bg(crate::theme::day_pill())));
+             }
+-            stamp.push(Span::styled(" ", Style::new().bg(DAY_PILL)));
++            stamp.push(Span::styled(" ", Style::new().bg(crate::theme::day_pill())));
+             let pw = row_width(&stamp) + 2;
+             let (ex, px) = if m.from_me { (width - 2 - ew, width.saturating_sub(2 + pw)) } else { (left, left + ew.saturating_sub(pw)) };
+             match sticker {
+@@ -1796,9 +1767,9 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
+             if m.from_me {
+                 decos.push((out.len(), px + 1 + tick_col, Deco::Ticks(m.status, ticks(m.status).1)));
+             }
+-            let mut spans = vec![Span::raw(" ".repeat(px)), Span::styled(CAP_L, Style::new().fg(DAY_PILL))];
++            let mut spans = vec![Span::raw(" ".repeat(px)), Span::styled(CAP_L, Style::new().fg(crate::theme::day_pill()))];
+             spans.extend(stamp);
+-            spans.push(Span::styled(CAP_R, Style::new().fg(DAY_PILL)));
++            spans.push(Span::styled(CAP_R, Style::new().fg(crate::theme::day_pill())));
+             out.push(Line::from(spans));
+             let (sx, sw) = (ex.min(px), (ex + ew).max(px + pw) - ex.min(px));
+             let top = out.len() - 1 - eh as usize;
+@@ -1808,8 +1779,8 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
+             continue;
+         }
+ 
+-        let (bg, meta_fg) = if m.from_me { (bubble_out(), meta_out()) } else { (BUBBLE_IN, META_IN) };
+-        let body = Style::new().fg(TEXT).bg(bg);
++        let (bg, meta_fg) = if m.from_me { (bubble_out(), meta_out()) } else { (crate::theme::bubble_in(), crate::theme::meta_in()) };
++        let body = Style::new().fg(crate::theme::text()).bg(bg);
+         let meta = Style::new().fg(meta_fg).bg(bg);
+ 
+         // The bubble's content, row by row.
+@@ -1827,7 +1798,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
+         }
+         // A quote in a box of its own, as WhatsApp Web's: a bar in its
+         // author's color, their name, then up to two lines of it.
+-        let quote_bg = if m.from_me { code_out() } else { DAY_PILL };
++        let quote_bg = if m.from_me { code_out() } else { crate::theme::day_pill() };
+         let mut quote_rows = 0..0;
+         if !m.quote.is_empty() {
+             let bar_color = if m.quote_from.is_empty() { green() } else { name_color(&m.quote_from) };
+@@ -1868,7 +1839,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
+             None => m.text.as_str(),
+         };
+         // Links underlined in their color, on every row they wrap onto.
+-        let link = Style::new().fg(if m.from_me { link_out() } else { LINK_IN }).bg(bg).add_modifier(Modifier::UNDERLINED);
++        let link = Style::new().fg(if m.from_me { link_out() } else { crate::theme::link_in() }).bg(bg).add_modifier(Modifier::UNDERLINED);
+         let mut pieces = Vec::new();
+         // An audio is a player, not its text.
+         let audio = audio_of(m);
+@@ -1889,7 +1860,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
+         } else {
+             // WhatsApp's formatting, its markers hidden: the rows' widths are what's shown.
+             let mention = Style::new().fg(if m.from_me { link_out() } else { green() }).bg(bg);
+-            let looks = crate::markup::Looks { base: body, link, mention, shade: if m.from_me { code_out() } else { CODE_IN }, dim: meta_fg };
++            let looks = crate::markup::Looks { base: body, link, mention, shade: if m.from_me { code_out() } else { crate::theme::code_in() }, dim: meta_fg };
+             let (text, mut at) = crate::markup::mentions(text, &m.mentions);
+             // A place's name is the link to it.
+             if let (Some((_, n)), Some(p)) = (&place, &m.place) {
+@@ -1940,7 +1911,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
+ 
+         let mut footer = vec![Span::styled(t.format("%H:%M").to_string(), meta)];
+         let (tick_text, tick_color) = ticks(m.status);
+-        let tick_color = if tick_color == META_IN { meta_fg } else { tick_color };
++        let tick_color = if tick_color == crate::theme::meta_in() { meta_fg } else { tick_color };
+         if m.from_me && rounded {
+             // Blanks the ticks' picture goes over.
+             footer.push(Span::styled(" ".repeat(crate::ticks::CELLS as usize), Style::new().bg(bg)));
+@@ -1980,7 +1951,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
+         if audio.is_some() {
+             rows.push(Vec::new());
+         }
+-        let rule = Style::new().fg(if m.from_me { rule_out() } else { RULE_IN }).bg(bg);
++        let rule = Style::new().fg(if m.from_me { rule_out() } else { crate::theme::rule_in() }).bg(bg);
+         let button = Style::new().fg(green()).bg(bg);
+         for (label, url) in &buttons {
+             rows.push(vec![Span::styled("─".repeat(content_w), rule)]);
+@@ -2044,7 +2015,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
+             let col = x + 2;
+             // The button's a picture, but for the spinner while it downloads.
+             if rounded && state != Some(State::Loading) {
+-                let color = if a.playable { PLAY } else { meta_fg };
++                let color = if a.playable { crate::theme::play() } else { meta_fg };
+                 decos.push((top + row, col + icon_w + 1, Deco::Play(state == Some(State::Playing), color)));
+             }
+             audios.push(AudioSpot {
+@@ -2116,15 +2087,15 @@ fn call_line(c: &crate::bridge::Call, from_me: bool, time: &str, width: usize) -
+     let tail = if note.is_empty() { format!(" · {time} ") } else { format!(" · {note} · {time} ") };
+     let what = truncate(&what, width.saturating_sub(4 + head.width() + tail.width()));
+     let pad = width.saturating_sub(head.width() + what.width() + tail.width() + 2) / 2;
+-    let bg = Style::new().bg(DAY_PILL);
+-    let lead = if missed { CLOSED } else { META_IN };
++    let bg = Style::new().bg(crate::theme::day_pill());
++    let lead = if missed { crate::theme::closed() } else { crate::theme::meta_in() };
+     Line::from(vec![
+         Span::raw(" ".repeat(pad)),
+-        Span::styled(CAP_L, Style::new().fg(DAY_PILL)),
++        Span::styled(CAP_L, Style::new().fg(crate::theme::day_pill())),
+         Span::styled(head, bg.fg(lead)),
+-        Span::styled(what, bg.fg(if missed { CLOSED } else { TEXT })),
+-        Span::styled(tail, bg.fg(META_IN)),
+-        Span::styled(CAP_R, Style::new().fg(DAY_PILL)),
++        Span::styled(what, bg.fg(if missed { crate::theme::closed() } else { crate::theme::text() })),
++        Span::styled(tail, bg.fg(crate::theme::meta_in())),
++        Span::styled(CAP_R, Style::new().fg(crate::theme::day_pill())),
+     ])
+ }
+ 
+@@ -2159,7 +2130,7 @@ fn push_reactions(out: &mut Vec<Line<'static>>, spots: &mut [Spot], m: &Msg, x:
+     let pw = label.width() + 2;
+     let col = if m.from_me { (x + w).saturating_sub(pw + 1) } else { x + 1 }.min(width.saturating_sub(pw));
+     let mut spans = vec![Span::raw(" ".repeat(col))];
+-    spans.extend(pill(label, TEXT, FIELD));
++    spans.extend(pill(label, crate::theme::text(), crate::theme::field()));
+     if let Some(s) = spots.last_mut() {
+         s.pill = Some((out.len(), col, pw));
+     }
+@@ -2201,7 +2172,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
+     // The header, as tall as the conversation's so their rules line up.
+     let title = if group { tr!("Group info", "Dados do grupo") } else { tr!("Contact info", "Dados do contato") };
+     f.render_widget(
+-        Paragraph::new(Line::from(vec![Span::styled(" ✕   ", Style::new().fg(META_IN)), Span::styled(title, Style::new().fg(TEXT).bold())]))
++        Paragraph::new(Line::from(vec![Span::styled(" ✕   ", Style::new().fg(crate::theme::meta_in())), Span::styled(title, Style::new().fg(crate::theme::text()).bold())]))
+             .block(Block::new().borders(Borders::BOTTOM).border_style(dim())),
+         Rect { height: 3, ..inner },
+     );
+@@ -2209,8 +2180,8 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
+     let body = Rect { y: inner.y + 3, height: inner.height - 3, ..inner };
+ 
+     let center_line = |text: String, style: Style| Line::from(Span::styled(truncate(&text, w.saturating_sub(4)), style)).alignment(Alignment::Center);
+-    let meta = Style::new().fg(META_IN);
+-    let text = Style::new().fg(TEXT);
++    let meta = Style::new().fg(crate::theme::meta_in());
++    let text = Style::new().fg(crate::theme::text());
+     // Text sits 2 cells in from both sides.
+     let text_w = w.saturating_sub(4);
+     let mut lines: Vec<Line> = vec![Line::default()];
+@@ -2262,7 +2233,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
+             // Open or not, as WhatsApp Web puts it: "Aberta até às 17:00".
+             let open = (!d.hours.is_empty()).then(|| opening(&d.hours, d.tz));
+             if let Some(o) = &open {
+-                let (word, color) = if o.open { (tr!("Open", "Aberta"), green()) } else { (tr!("Closed", "Fechada"), CLOSED) };
++                let (word, color) = if o.open { (tr!("Open", "Aberta"), green()) } else { (tr!("Closed", "Fechada"), crate::theme::closed()) };
+                 let mut spans = vec![Span::styled(word, Style::new().fg(color))];
+                 if !o.next.is_empty() {
+                     spans.push(Span::styled(format!(" {}", o.next), meta));
+@@ -2271,7 +2242,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
+             }
+             if !d.error.is_empty() {
+                 lines.push(Line::default());
+-                lines.push(center_line(tr!(format!("Couldn't load: {}", d.error), format!("Não carregou: {}", d.error)), Style::new().fg(Color::Red)));
++                lines.push(center_line(tr!(format!("Couldn't load: {}", d.error), format!("Não carregou: {}", d.error)), Style::new().fg(crate::theme::red())));
+             }
+ 
+             if group {
+@@ -2311,7 +2282,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
+                     let (now, color) = match (o.always, o.open) {
+                         (true, _) => (tr!("Open 24 hours", "Aberta 24 horas"), green()),
+                         (_, true) => (tr!("Open now", "Aberta agora"), green()),
+-                        _ => (tr!("Closed now", "Fechada agora"), CLOSED),
++                        _ => (tr!("Closed now", "Fechada agora"), crate::theme::closed()),
+                     };
+                     let today = if o.always { String::new() } else { day_hours(&d.hours, o.day) };
+                     let right = format!("{today}  {}", if view.week { UP } else { DOWN });
+@@ -2451,7 +2422,7 @@ fn section(lines: &mut Vec<Line<'static>>, w: usize, title: &str, icon: &str) {
+     lines.push(Line::from("─".repeat(w)).style(dim()));
+     lines.push(Line::default());
+     let pad = w.saturating_sub(4 + title.width() + icon.width());
+-    lines.push(Line::from(Span::styled(format!("  {title}{}{icon}", " ".repeat(pad)), Style::new().fg(META_IN))));
++    lines.push(Line::from(Span::styled(format!("  {title}{}{icon}", " ".repeat(pad)), Style::new().fg(crate::theme::meta_in()))));
+ }
+ 
+ /// Where a business's week stands now, on its own clock.
+@@ -2535,7 +2506,7 @@ fn opening(hours: &[Hours], tz: Option<i32>) -> Opening {
+ /// Text wrapped to `width` after `lead`, with WhatsApp's formatting, its
+ /// links and e-mails in green.
+ fn paragraph(lines: &mut Vec<Line<'static>>, text: &str, width: usize, lead: &str) {
+-    let looks = crate::markup::Looks { base: Style::new().fg(TEXT), link: Style::new().fg(green()), mention: Style::new().fg(green()), shade: CODE_IN, dim: META_IN };
++    let looks = crate::markup::Looks { base: Style::new().fg(crate::theme::text()), link: Style::new().fg(green()), mention: Style::new().fg(green()), shade: crate::theme::code_in(), dim: crate::theme::meta_in() };
+     for row in crate::markup::rows(text, width, &looks, &[]).0 {
+         let mut spans = vec![Span::raw(lead.to_string())];
+         spans.extend(row);
+@@ -2605,7 +2576,7 @@ fn notice(f: &mut Frame, app: &App, conv: Rect) {
+     let r = if app.input_area.width > 0 { app.input_area } else { conv };
+     let row = Rect { y: r.bottom().saturating_sub(1), height: 1, ..r };
+     let text = truncate(text, row.width.saturating_sub(2) as usize);
+-    f.render_widget(Paragraph::new(text).red().alignment(Alignment::Center), row);
++    f.render_widget(Paragraph::new(text).style(Style::new().fg(crate::theme::red())).alignment(Alignment::Center), row);
+ }
+ 
+ pub(crate) fn local(ts: i64) -> DateTime<Local> {
+diff --git a/src/viewer.rs b/src/viewer.rs
+index 237e499..cb935b6 100644
+--- a/src/viewer.rs
++++ b/src/viewer.rs
+@@ -5,7 +5,7 @@
+ //! ends the picture shows again with its play button, until it's closed.
+ 
+ use crate::app::App;
+-use crate::ui::{avatar_cells, day_label, display_name, draw_avatar, local, phone, truncate, wrap, CAP_L, CAP_R, META_IN, TEXT};
++use crate::ui::{avatar_cells, day_label, display_name, draw_avatar, local, phone, truncate, wrap, CAP_L, CAP_R};
+ use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+ use ratatui::layout::{Alignment, Position, Rect};
+ use ratatui::style::{Color, Modifier, Style};
+@@ -16,10 +16,6 @@ use ratatui_image::{Image, Resize};
+ use serde_json::json;
+ use unicode_width::UnicodeWidthStr;
+ 
+-/// WhatsApp Web's viewer, near black.
+-pub(crate) const BACKDROP: Color = Color::Rgb(0x0B, 0x0E, 0x0F);
+-/// A key's chip, as in "Atalhos de teclado".
+-pub(crate) const KEY: Color = Color::Rgb(0x3B, 0x3E, 0x3E);
+ /// The most a video is blown up past its own pixels; photos and stickers
+ /// show at most at their real size.
+ const MOST_ZOOM: u32 = 2;
+@@ -312,7 +308,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
+     };
+     let md = m.media.clone().unwrap_or_default();
+     let area = f.area();
+-    f.render_widget(Block::new().style(Style::new().bg(BACKDROP)), area);
++    f.render_widget(Block::new().style(Style::new().bg(crate::theme::backdrop())), area);
+ 
+     // The top bar: who sent it and when on the left, the keys on the right.
+     let bar = Rect { height: 2.min(area.height), ..area };
+@@ -328,10 +324,10 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
+         let w = hint_w((k, l));
+         let r = Rect::new(x, bar.y, w, 1).intersection(area);
+         let spans = vec![
+-            Span::styled(CAP_L, Style::new().fg(KEY)),
+-            Span::styled(k, Style::new().fg(TEXT).bg(KEY)),
+-            Span::styled(CAP_R, Style::new().fg(KEY)),
+-            Span::styled(format!(" {l}"), Style::new().fg(META_IN)),
++            Span::styled(CAP_L, Style::new().fg(crate::theme::key())),
++            Span::styled(k, Style::new().fg(crate::theme::text()).bg(crate::theme::key())),
++            Span::styled(CAP_R, Style::new().fg(crate::theme::key())),
++            Span::styled(format!(" {l}"), Style::new().fg(crate::theme::meta_in())),
+         ];
+         f.render_widget(Paragraph::new(Line::from(spans)), r);
+         match n.checked_sub(fav.is_some() as usize) {
+@@ -369,8 +365,8 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
+     let text_w = first.saturating_sub(text_x + 2) as usize;
+     f.render_widget(
+         Paragraph::new(vec![
+-            Line::from(Span::styled(truncate(&name, text_w), Style::new().fg(TEXT).add_modifier(Modifier::BOLD))),
+-            Line::from(Span::styled(truncate(&when, text_w), Style::new().fg(META_IN))),
++            Line::from(Span::styled(truncate(&name, text_w), Style::new().fg(crate::theme::text()).add_modifier(Modifier::BOLD))),
++            Line::from(Span::styled(truncate(&when, text_w), Style::new().fg(crate::theme::meta_in()))),
+         ]),
+         Rect::new(text_x, bar.y, text_w as u16, bar.height).intersection(area),
+     );
+@@ -391,7 +387,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
+     let status = match app.notice.as_ref() {
+         // Red for what went wrong; a save is good news.
+         Some((n, _)) if ["Salvo", "Baixando", "Saved", "Downloading"].iter().any(|w| n.starts_with(w)) => Span::styled(n.clone(), Style::new().fg(crate::ui::green())),
+-        Some((n, _)) => Span::styled(n.clone(), Style::new().fg(Color::Red)),
++        Some((n, _)) => Span::styled(n.clone(), Style::new().fg(crate::theme::red())),
+         None => Span::styled(
+             match state {
+                 State::Loading => tr!("Downloading…", "Baixando…").to_string(),
+@@ -400,7 +396,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
+                 State::Idle if video => format!("{} · {}", crate::media::clock(md.seconds), tr!("Space or click plays", "Espaço ou clique toca")),
+                 State::Idle => String::new(),
+             },
+-            Style::new().fg(META_IN),
++            Style::new().fg(crate::theme::meta_in()),
+         ),
+     };
+     // Status row, the caption with a row before it, a row of margin.
+@@ -471,7 +467,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
+     let mut lines = vec![Line::from(status)];
+     if !cap.is_empty() {
+         lines.push(Line::default());
+-        lines.extend(cap.into_iter().map(|l| Line::from(Span::styled(l, Style::new().fg(TEXT)))));
++        lines.extend(cap.into_iter().map(|l| Line::from(Span::styled(l, Style::new().fg(crate::theme::text())))));
+     }
+     let r = Rect::new(area.x + 2, y, area.width.saturating_sub(4), lines.len() as u16).intersection(area);
+     f.render_widget(Paragraph::new(lines).alignment(Alignment::Center), r);

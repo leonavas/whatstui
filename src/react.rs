@@ -6,10 +6,10 @@
 //! Web's box. Also a click on a reply's quote, which goes to the message it quotes.
 
 use crate::app::{App, Phase};
-use crate::ui::{avatar_cells, box_corners, display_name, draw_avatar, draw_deco, truncate, Deco, CAP_L, CAP_R, DAY_PILL, META_IN, TEXT};
+use crate::ui::{avatar_cells, box_corners, display_name, draw_avatar, draw_deco, truncate, Deco, CAP_L, CAP_R};
 use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, Paragraph};
 use ratatui::Frame;
@@ -20,8 +20,6 @@ use unicode_width::UnicodeWidthStr;
 const QUICK: [&str; 6] = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
 /// Each choice's cells: the emoji, a cell each side.
 const SLOT: u16 = 4;
-/// Under the hovered choice, and under yours.
-const HOVER: Color = Color::Rgb(0x3B, 0x3D, 0x3D);
 pub const SMILEY: &str = "\u{f118}";
 
 /// A bubble on screen, from the last draw: its visible part, and its
@@ -326,20 +324,20 @@ pub fn draw_quick(f: &mut Frame, app: &mut App) {
         .and_then(|m| m.reactions.iter().find(|r| r.mine))
         .map(|r| r.emoji.clone());
 
-    let bg = Style::new().bg(DAY_PILL);
-    let mut spans = vec![Span::styled(CAP_L, Style::new().fg(DAY_PILL))];
+    let bg = Style::new().bg(crate::theme::day_pill());
+    let mut spans = vec![Span::styled(CAP_L, Style::new().fg(crate::theme::day_pill()))];
     let mut items = Vec::new();
     for i in 0..n as usize {
         let (glyph, fg) = match QUICK.get(i) {
-            Some(e) => (*e, TEXT),
-            None => ("+ ", META_IN),
+            Some(e) => (*e, crate::theme::text()),
+            None => ("+ ", crate::theme::meta_in()),
         };
         let lit = sel == Some(i) || QUICK.get(i).is_some_and(|e| mine.as_deref() == Some(*e));
-        let style = if lit { Style::new().fg(fg).bg(HOVER) } else { bg.fg(fg) };
+        let style = if lit { Style::new().fg(fg).bg(crate::theme::hover()) } else { bg.fg(fg) };
         spans.extend([Span::styled(" ", bg), Span::styled(glyph, style)]);
         items.push(Rect::new(x + 1 + i as u16 * 3, y, 3, 1));
     }
-    spans.extend([Span::styled(" ", bg), Span::styled(CAP_R, Style::new().fg(DAY_PILL))]);
+    spans.extend([Span::styled(" ", bg), Span::styled(CAP_R, Style::new().fg(crate::theme::day_pill()))]);
     let r = Rect::new(x, y, w, 1);
     f.render_widget(Clear, r);
     f.render_widget(Paragraph::new(Line::from(spans)), r);
@@ -387,8 +385,8 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let x = mid.saturating_sub(w / 2).clamp(area.x, area.right() - w);
     let bar_area = Rect::new(x, y, w, 1);
 
-    let bg = Style::new().bg(DAY_PILL);
-    let circle = Style::new().fg(HOVER).bg(DAY_PILL);
+    let bg = Style::new().bg(crate::theme::day_pill());
+    let circle = Style::new().fg(crate::theme::hover()).bg(crate::theme::day_pill());
     let mut spans = vec![Span::styled(" ", bg)];
     let mut items = Vec::new();
     for i in 0..n as usize {
@@ -397,12 +395,12 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             None => ("+", " "),
         };
         let lit = i == sel || QUICK.get(i).is_some_and(|e| mine.as_deref() == Some(*e));
-        let fg = if i == QUICK.len() { META_IN } else { TEXT };
+        let fg = if i == QUICK.len() { crate::theme::meta_in() } else { crate::theme::text() };
         if lit {
             spans.extend([
                 Span::styled(CAP_L, circle),
-                Span::styled(glyph, Style::new().fg(fg).bg(HOVER)),
-                Span::styled(pad, Style::new().bg(HOVER)),
+                Span::styled(glyph, Style::new().fg(fg).bg(crate::theme::hover())),
+                Span::styled(pad, Style::new().bg(crate::theme::hover())),
                 Span::styled(CAP_R, circle),
             ]);
         } else {
@@ -419,12 +417,12 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         for row in [y - 1, y + 1] {
             crate::ui::blank(f.buffer_mut(), Rect::new(x, row, w, 1));
         }
-        draw_deco(f, app, Deco::Edge(false, w, DAY_PILL), x, y - 1);
-        draw_deco(f, app, Deco::Edge(true, w, DAY_PILL), x, y + 1);
+        draw_deco(f, app, Deco::Edge(false, w, crate::theme::day_pill()), x, y - 1);
+        draw_deco(f, app, Deco::Edge(true, w, crate::theme::day_pill()), x, y + 1);
         hit_area = Rect::new(x, y - 1, w, 3);
     } else if !rounded {
-        spans.insert(0, Span::styled(CAP_L, Style::new().fg(DAY_PILL)));
-        spans.push(Span::styled(CAP_R, Style::new().fg(DAY_PILL)));
+        spans.insert(0, Span::styled(CAP_L, Style::new().fg(crate::theme::day_pill())));
+        spans.push(Span::styled(CAP_R, Style::new().fg(crate::theme::day_pill())));
     }
     let line_area = if rounded { bar_area } else { Rect::new(x.saturating_sub(1), y, w + 2, 1).intersection(area) };
     f.render_widget(Clear, line_area);
@@ -491,7 +489,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
     let rect = Rect::new(x, y, w, h);
 
     let rounded = app.picker.is_some();
-    let bg = Style::new().bg(DAY_PILL);
+    let bg = Style::new().bg(crate::theme::day_pill());
     let edge = if rounded { Style::new() } else { bg };
     let iw = w as usize;
     let fill = |spans: &mut Vec<Span<'static>>| {
@@ -499,7 +497,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
         spans.push(Span::styled(" ".repeat(iw.saturating_sub(used)), bg));
     };
     let blank = |edge: Style| Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(iw - 2), bg), Span::styled(" ", edge)]);
-    let meta = Style::new().fg(META_IN).bg(DAY_PILL);
+    let meta = Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill());
     let mut lines = vec![blank(edge)];
     let word = match total {
         1 => tr!("reaction", "reação"),
@@ -525,8 +523,8 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
             break;
         }
         if i == tab {
-            let cap = Style::new().fg(HOVER).bg(DAY_PILL);
-            spans.extend([Span::styled(CAP_L, cap), Span::styled(format!(" {l} "), Style::new().fg(TEXT).bg(HOVER)), Span::styled(CAP_R, cap)]);
+            let cap = Style::new().fg(crate::theme::hover()).bg(crate::theme::day_pill());
+            spans.extend([Span::styled(CAP_L, cap), Span::styled(format!(" {l} "), Style::new().fg(crate::theme::text()).bg(crate::theme::hover())), Span::styled(CAP_R, cap)]);
         } else {
             spans.push(Span::styled(format!("  {l}  "), meta));
         }
@@ -536,7 +534,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
     fill(&mut spans);
     lines.push(Line::from(spans));
     lines.push(blank(bg));
-    lines.push(Line::from(Span::styled("─".repeat(iw), Style::new().fg(META_IN).bg(DAY_PILL))));
+    lines.push(Line::from(Span::styled("─".repeat(iw), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill()))));
     lines.push(blank(bg));
 
     // The people, three rows each: the name on the middle one, by the
@@ -548,7 +546,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
     for (k, p) in people.iter().skip(top).take(shown).enumerate() {
         let row_y = y + 7 + k as u16 * 3;
         // Under the pointer, lit as WhatsApp Web's: a click opens their info.
-        let bg = if hover.as_ref() == Some(&p.jid) { Style::new().bg(HOVER) } else { bg };
+        let bg = if hover.as_ref() == Some(&p.jid) { Style::new().bg(crate::theme::hover()) } else { bg };
         let meta = meta.patch(bg);
         let fill = |spans: &mut Vec<Span<'static>>| {
             let used: usize = spans.iter().map(|s| s.content.width()).sum();
@@ -566,7 +564,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
         }
         lines.push(Line::from(vec![
             Span::styled(" ".repeat(lead), bg),
-            Span::styled(name, bg.fg(TEXT)),
+            Span::styled(name, bg.fg(crate::theme::text())),
             Span::styled(" ".repeat(gap), bg),
             Span::styled(p.emoji.clone(), bg),
             Span::styled("   ", bg),
@@ -590,7 +588,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
     f.render_widget(Clear, rect);
     f.render_widget(Paragraph::new(lines), rect);
     if rounded {
-        for (row, col, d) in box_corners(0, h as usize, 0, iw, DAY_PILL, 0) {
+        for (row, col, d) in box_corners(0, h as usize, 0, iw, crate::theme::day_pill(), 0) {
             draw_deco(f, app, d, x + col as u16, y + row as u16);
         }
     }

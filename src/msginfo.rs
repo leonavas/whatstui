@@ -5,10 +5,9 @@
 //! ticks move while it's open.
 
 use crate::app::App;
-use crate::attach::MENU_BG;
 use crate::bridge::{Msg, Receipt};
 use crate::chatmenu::boxed;
-use crate::ui::{day_label, display_name, local, truncate, wrap, LINK_IN, META_IN, TEXT};
+use crate::ui::{day_label, display_name, local, truncate, wrap};
 use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -101,7 +100,7 @@ fn voice(m: &Msg) -> bool {
 
 /// A row of the box `w` wide: `left` at its start, `right` at its end.
 fn row(w: usize, left: Vec<Span<'static>>, right: Option<Span<'static>>) -> Line<'static> {
-    let bg = Style::new().bg(MENU_BG);
+    let bg = Style::new().bg(crate::theme::menu_bg());
     let used: usize = left.iter().map(|s| s.content.width()).sum::<usize>() + right.as_ref().map_or(0, |s| s.content.width());
     let mut spans = left;
     spans.push(Span::styled(" ".repeat(w.saturating_sub(used + 3)), bg));
@@ -114,8 +113,8 @@ fn row(w: usize, left: Vec<Span<'static>>, right: Option<Span<'static>>) -> Line
 
 /// A stage's head: its ticks (or the microphone) and what it is.
 fn head(w: usize, icon: &'static str, tint: Color, label: &str) -> Line<'static> {
-    let bg = Style::new().bg(MENU_BG);
-    row(w, vec![Span::styled("   ", bg), Span::styled(icon, bg.fg(tint)), Span::styled(format!("  {label}"), bg.fg(META_IN))], None)
+    let bg = Style::new().bg(crate::theme::menu_bg());
+    row(w, vec![Span::styled("   ", bg), Span::styled(icon, bg.fg(tint)), Span::styled(format!("  {label}"), bg.fg(crate::theme::meta_in()))], None)
 }
 
 /// A group's stage: who reached it, with when, and how many it hasn't;
@@ -124,21 +123,21 @@ fn stage(lines: &mut Vec<Line<'static>>, w: usize, (icon, tint, label): (&'stati
     if people.is_empty() && remaining.is_none_or(|n| n <= 0) {
         return;
     }
-    let bg = Style::new().bg(MENU_BG);
+    let bg = Style::new().bg(crate::theme::menu_bg());
     lines.push(row(w, Vec::new(), None));
     lines.push(head(w, icon, tint, label));
     for r in people {
         let time = when(at(r));
         let name = display_name(r.name.trim_start_matches('~'), &r.jid);
         let name = truncate(&name, w.saturating_sub(time.width() + 12));
-        lines.push(row(w, vec![Span::styled("      ", bg), Span::styled(name, bg.fg(TEXT))], Some(Span::styled(time, bg.fg(META_IN)))));
+        lines.push(row(w, vec![Span::styled("      ", bg), Span::styled(name, bg.fg(crate::theme::text()))], Some(Span::styled(time, bg.fg(crate::theme::meta_in())))));
     }
     if let Some(n) = remaining.filter(|&n| n > 0) {
         let text = match n {
             1 => tr!("1 remaining", "1 restante").to_string(),
             n => tr!(format!("{n} remaining"), format!("{n} restantes")),
         };
-        lines.push(row(w, vec![Span::styled("      ", bg), Span::styled(text, bg.fg(META_IN))], None));
+        lines.push(row(w, vec![Span::styled("      ", bg), Span::styled(text, bg.fg(crate::theme::meta_in()))], None));
     }
 }
 
@@ -156,11 +155,11 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     if w < 30 || area.height < 8 {
         return;
     }
-    let bg = Style::new().bg(MENU_BG);
+    let bg = Style::new().bg(crate::theme::menu_bg());
     let group = info.chat.ends_with("@g.us");
 
     // The title and the message, as a quote; these stay put.
-    let mut top_lines = vec![row(w, vec![Span::styled("   ", bg), Span::styled(tr!("Message info", "Dados da mensagem"), bg.fg(TEXT).add_modifier(Modifier::BOLD))], Some(Span::styled("Esc", bg.fg(META_IN))))];
+    let mut top_lines = vec![row(w, vec![Span::styled("   ", bg), Span::styled(tr!("Message info", "Dados da mensagem"), bg.fg(crate::theme::text()).add_modifier(Modifier::BOLD))], Some(Span::styled("Esc", bg.fg(crate::theme::meta_in()))))];
     top_lines.push(row(w, Vec::new(), None));
     let text = crate::markup::mentions(crate::msgmenu::unedited(&m.text), &m.mentions).0;
     let mut quoted = wrap(&text, w.saturating_sub(10));
@@ -168,7 +167,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         quoted[1] = truncate(&format!("{}…", quoted[1].trim_end()), w.saturating_sub(10));
     }
     for l in quoted.into_iter().take(2) {
-        top_lines.push(row(w, vec![Span::styled("   ", bg), Span::styled("▎ ", bg.fg(LINK_IN)), Span::styled(l, bg.fg(META_IN))], None));
+        top_lines.push(row(w, vec![Span::styled("   ", bg), Span::styled("▎ ", bg.fg(crate::theme::link_in())), Span::styled(l, bg.fg(crate::theme::meta_in()))], None));
     }
 
     let mut list = Vec::new();
@@ -176,7 +175,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     match &info.receipts {
         None => {
             list.push(row(w, Vec::new(), None));
-            list.push(row(w, vec![Span::styled(tr!("   Loading…", "   Carregando…"), bg.fg(META_IN))], None));
+            list.push(row(w, vec![Span::styled(tr!("   Loading…", "   Carregando…"), bg.fg(crate::theme::meta_in()))], None));
         }
         Some(rs) if group => {
             let others = info.others;
@@ -185,15 +184,15 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             let read: Vec<&Receipt> = rs.iter().filter(|r| r.read > 0).collect();
             let delivered: Vec<&Receipt> = rs.iter().filter(|r| r.delivered > 0).collect();
             if voice {
-                stage(&mut list, w, (MIC, LINK_IN, tr!("Played by", "Reproduzida por")), &played, |r| r.played, left(played.len()));
+                stage(&mut list, w, (MIC, crate::theme::link_in(), tr!("Played by", "Reproduzida por")), &played, |r| r.played, left(played.len()));
             }
             let read_only: Vec<&Receipt> = read.iter().copied().filter(|r| !voice || r.played == 0).collect();
-            stage(&mut list, w, (TICKS, LINK_IN, tr!("Read by", "Lida por")), &read_only, |r| r.read, left(read.len()));
+            stage(&mut list, w, (TICKS, crate::theme::link_in(), tr!("Read by", "Lida por")), &read_only, |r| r.read, left(read.len()));
             let got: Vec<&Receipt> = delivered.iter().copied().filter(|r| r.read == 0).collect();
-            stage(&mut list, w, (TICKS, META_IN, tr!("Delivered to", "Entregue para")), &got, |r| r.delivered, left(delivered.len()));
+            stage(&mut list, w, (TICKS, crate::theme::meta_in(), tr!("Delivered to", "Entregue para")), &got, |r| r.delivered, left(delivered.len()));
             if list.is_empty() {
                 list.push(row(w, Vec::new(), None));
-                list.push(row(w, vec![Span::styled(tr!("   Not delivered yet", "   Ainda não foi entregue"), bg.fg(META_IN))], None));
+                list.push(row(w, vec![Span::styled(tr!("   Not delivered yet", "   Ainda não foi entregue"), bg.fg(crate::theme::meta_in()))], None));
             }
         }
         Some(rs) => {
@@ -201,14 +200,14 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             let one = rs.first().cloned().unwrap_or_default();
             let mut moments = Vec::new();
             if voice {
-                moments.push((MIC, LINK_IN, tr!("Played", "Reproduzida"), one.played));
+                moments.push((MIC, crate::theme::link_in(), tr!("Played", "Reproduzida"), one.played));
             }
-            moments.push((TICKS, LINK_IN, tr!("Read", "Lida"), one.read));
-            moments.push((TICKS, META_IN, tr!("Delivered", "Entregue"), one.delivered));
+            moments.push((TICKS, crate::theme::link_in(), tr!("Read", "Lida"), one.read));
+            moments.push((TICKS, crate::theme::meta_in(), tr!("Delivered", "Entregue"), one.delivered));
             for (icon, tint, label, ts) in moments {
                 list.push(row(w, Vec::new(), None));
-                list.push(row(w, vec![Span::styled("   ", bg), Span::styled(icon, bg.fg(tint)), Span::styled(format!("  {label}"), bg.fg(TEXT))], None));
-                list.push(row(w, vec![Span::styled(format!("      {}", when(ts)), bg.fg(META_IN))], None));
+                list.push(row(w, vec![Span::styled("   ", bg), Span::styled(icon, bg.fg(tint)), Span::styled(format!("  {label}"), bg.fg(crate::theme::text()))], None));
+                list.push(row(w, vec![Span::styled(format!("      {}", when(ts)), bg.fg(crate::theme::meta_in()))], None));
             }
         }
     }

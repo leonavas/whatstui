@@ -7,7 +7,7 @@
 
 use crate::app::{App, Focus};
 use crate::bridge::Member;
-use crate::ui::{box_corners, draw_deco, phone, truncate, DAY_PILL, META_IN, SELECTED, TEXT};
+use crate::ui::{box_corners, draw_deco, phone, truncate};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Style;
@@ -200,12 +200,12 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     p.off = p.off.min(p.sel).max((p.sel + 1).saturating_sub(k)).min(n - k);
 
     let rounded = app.picker.is_some();
-    let bg = Style::new().bg(DAY_PILL);
+    let bg = Style::new().bg(crate::theme::day_pill());
     let edge = if rounded { Style::new() } else { bg };
     let blank = Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(w - 2), bg), Span::styled(" ", edge)]);
     let mut lines = vec![blank.clone()];
     for (j, c) in list.iter().enumerate().skip(p.off).take(k) {
-        let lit = if j == p.sel { Style::new().bg(SELECTED) } else { bg };
+        let lit = if j == p.sel { Style::new().bg(crate::theme::selected()) } else { bg };
         let (name, sub) = match c {
             Choice::All => (format!("@{}", everyone()), tr!("Mention everyone in the group", "Mencione todos os membros do grupo").to_string()),
             Choice::One(m) => {
@@ -220,9 +220,9 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         lines.push(Line::from(vec![
             Span::styled(" ", bg),
             Span::styled(" ", lit),
-            Span::styled(name, lit.fg(TEXT)),
+            Span::styled(name, lit.fg(crate::theme::text())),
             Span::styled(" ".repeat(pad), lit),
-            Span::styled(sub, lit.fg(META_IN)),
+            Span::styled(sub, lit.fg(crate::theme::meta_in())),
             Span::styled("  ", lit),
             Span::styled(" ", bg),
         ]));
@@ -234,7 +234,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     f.render_widget(ratatui::widgets::Clear, area);
     f.render_widget(Paragraph::new(lines), area);
     if rounded {
-        for (row, col, d) in box_corners(0, h as usize, 0, w, DAY_PILL, 0) {
+        for (row, col, d) in box_corners(0, h as usize, 0, w, crate::theme::day_pill(), 0) {
             draw_deco(f, app, d, x + col as u16, y + row as u16);
         }
     }

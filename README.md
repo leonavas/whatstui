@@ -209,6 +209,34 @@ photos, read receipts, whether Enter sends and the update check; they're kept
 as `key = value` lines in `~/.config/whatstui/config` (`tray`,
 `sidebar_avatars`, `read_receipts`, `enter_sends`, `auto_update`).
 
+## Colors
+
+[#colors](#colors)
+
+By default the interface keeps WhatsApp Web's dark colors, with the greens following your terminal's. To use your own, put a `[palette]` in `~/.config/whatstui/theme.toml` (or point `WHATSTUI_THEME` at a file, for one run: `WHATSTUI_THEME=~/light.toml whatstui`):
+
+```
+[palette]
+bg = "#dcddea"       # background (also the terminal's while whatstui runs)
+bg_alt = "#d5d7e7"   # popups
+surface = "#cfd2e4"  # selected row, bubbles of the others
+overlay = "#777d9a"  # rules and edges
+comment = "#414765"  # dates, shortcuts, placeholders
+subtext = "#414765"  # previews, time in bubbles
+fg = "#292b45"       # text
+red = "#a53c59"      # errors, closed
+orange = "#992c4b"
+yellow = "#755a1d"   # warnings
+green = "#39683a"
+cyan = "#286966"
+blue = "#4c59a3"     # unread counters, your bubbles' tint, links
+purple = "#805085"
+pink = "#70437a"     # members' names in groups
+accent = "#5058b1"   # the terminal's cursor
+```
+
+Only `bg` and `fg` are required; the rest default to shades of those. While whatstui runs, the terminal's own background, text and cursor colors are set to the palette (and put back on exit).
+
 ## Omarchy plugin
 
 ![WhatsApp in the Omarchy bar: badges, the hover preview and the menu](https://raw.githubusercontent.com/leonavas/omarchy-whatsapp-tui/master/preview.png)

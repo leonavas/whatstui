@@ -5,7 +5,7 @@
 
 use crate::app::{App, Focus, Item};
 use crate::config;
-use crate::ui::{avatar_cells, avatar_picture, dim, display_name, draw_avatar, draw_deco, green, name_color, phone, rgb, truncate, Deco, CAP_L, CAP_R, FIELD, META_IN, SEARCH, SELECTED, TEXT};
+use crate::ui::{avatar_cells, avatar_picture, dim, display_name, draw_avatar, draw_deco, green, name_color, phone, rgb, truncate, Deco, CAP_L, CAP_R, SEARCH};
 use image::{DynamicImage, RgbaImage};
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
@@ -170,7 +170,7 @@ pub(crate) fn face(f: &mut Frame, app: &mut App, jid: Option<&str>, name: &str, 
     match jid.filter(|_| avatar_cells(app).is_some() && app.settings.on(config::PHOTOS)) {
         Some(jid) => draw_avatar(f, app, jid, group, Rect::new(x, y, w, 2)),
         None => {
-            let color = jid.map_or(TEXT, name_color);
+            let color = jid.map_or(crate::theme::text(), name_color);
             let r = Rect::new(x, y, w, 1).intersection(f.area());
             f.render_widget(Paragraph::new(Span::styled(initials(name), Style::new().fg(color).bold())), r);
         }
@@ -197,7 +197,7 @@ fn mark(unread: u32, marked: bool, muted: bool) -> Option<Mark> {
         n if n > 99 => "99+".into(),
         n => n.to_string(),
     };
-    Some((n, if muted { META_IN } else { green() }))
+    Some((n, if muted { crate::theme::meta_in() } else { green() }))
 }
 
 /// The picture with the unread count over its top-right, as WhatsApp's
@@ -246,7 +246,7 @@ fn archive_face(f: &mut Frame, app: &mut App, n: u32, x: u16, y: u16, up: bool) 
         let mut img = RgbaImage::new((w as u32 + 1) * cw, rows as u32 * ch);
         // In its cell as `centered` puts the text one, its ink as tall as Ghostty draws it.
         let (cx, cy) = (((w - 1) / 2) as f32 * cw as f32, (up as u32 * ch) as f32 + ch as f32 / 2.0);
-        let Some(ink) = crate::badge::icon(&mut img, crate::chatmenu::ARCHIVE.chars().next().unwrap_or(' '), rgb(META_IN), cx, cy, 0.65 * ch as f32, 2.0 * cw as f32) else { return false };
+        let Some(ink) = crate::badge::icon(&mut img, crate::chatmenu::ARCHIVE.chars().next().unwrap_or(' '), rgb(crate::theme::meta_in()), cx, cy, 0.65 * ch as f32, 2.0 * cw as f32) else { return false };
         if let Some(label) = &label {
             crate::badge::stamp(&mut img, label, rgb(green()), (ink[2] + 0.04 * d, ink[1]), d * 17.0 / 51.0, 0.043 * d);
         }
@@ -264,9 +264,9 @@ fn archive_face(f: &mut Frame, app: &mut App, n: u32, x: u16, y: u16, up: bool) 
 fn badge(unread: u32, muted: bool, typing: bool) -> Vec<Span<'static>> {
     if unread > 0 {
         let n = if unread > 9 { "9+".to_string() } else { unread.to_string() };
-        let bg = if muted { META_IN } else { green() };
+        let bg = if muted { crate::theme::meta_in() } else { green() };
         let pad = " ".repeat(2 - n.width());
-        return vec![Span::styled(n, Style::new().fg(Color::Black).bg(bg).bold()), Span::raw(pad)];
+        return vec![Span::styled(n, Style::new().fg(crate::theme::on_accent(Color::Black)).bg(bg).bold()), Span::raw(pad)];
     }
     if typing {
         return vec![Span::styled("… ", Style::new().fg(green()))];
@@ -294,9 +294,9 @@ pub fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
     let btn = Rect::new(area.x + 1 + area.width.saturating_sub(2 + btn_w) / 2, area.y, btn_w, 1).intersection(area);
     app.search_area = btn;
     let pill = Line::from(vec![
-        Span::styled(CAP_L, Style::new().fg(FIELD)),
-        Span::styled(icon, Style::new().fg(META_IN).bg(FIELD)),
-        Span::styled(CAP_R, Style::new().fg(FIELD)),
+        Span::styled(CAP_L, Style::new().fg(crate::theme::field())),
+        Span::styled(icon, Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field())),
+        Span::styled(CAP_R, Style::new().fg(crate::theme::field())),
     ]);
     f.render_widget(Paragraph::new(pill), btn);
 
@@ -360,19 +360,19 @@ pub fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
             Item::Number(n) => faces.push((y, Some(n.jid.clone()), phone(&n.jid), false, None)),
             Item::Archived => {
                 let n = app.chats.iter().filter(|c| c.archived && c.unread > 0).count() as u32;
-                first.extend(centered(crate::chatmenu::ARCHIVE, Style::new().fg(META_IN), w));
+                first.extend(centered(crate::chatmenu::ARCHIVE, Style::new().fg(crate::theme::meta_in()), w));
                 if pics {
                     archive = Some((y, n));
                 } else {
                     first.extend(badge(n, false, false));
                 }
             }
-            Item::Back => first.extend(centered("←", Style::new().fg(TEXT).bold(), w)),
+            Item::Back => first.extend(centered("←", Style::new().fg(crate::theme::text()).bold(), w)),
             Item::Header(_) => first.push(Span::styled("─".repeat(w as usize), dim())),
-            Item::Message(_) => first.extend(centered("•", Style::new().fg(META_IN), w)),
+            Item::Message(_) => first.extend(centered("•", Style::new().fg(crate::theme::meta_in()), w)),
             Item::Info(_) => {}
         }
-        let bg = if on { Style::new().bg(SELECTED) } else { Style::new() };
+        let bg = if on { Style::new().bg(crate::theme::selected()) } else { Style::new() };
         let used: usize = first.iter().map(|s| s.content.width()).sum();
         first.push(Span::raw(" ".repeat(width.saturating_sub(used))));
         lines.push(Line::from(first).style(bg));
@@ -395,10 +395,10 @@ pub fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
         for x in x0..x0 + cols {
             f.buffer_mut()[(x, below)].set_bg(Color::Reset);
         }
-        draw_deco(f, app, Deco::Edge(true, cols, SELECTED), x0, below);
+        draw_deco(f, app, Deco::Edge(true, cols, crate::theme::selected()), x0, below);
         let blank = |f: &mut Frame, y: u16| (x0..x0 + cols).all(|x| f.buffer_mut()[(x, y)].symbol() == " ");
         if top > inner.y && blank(f, top - 1) {
-            draw_deco(f, app, Deco::Edge(false, cols, SELECTED), x0, top - 1);
+            draw_deco(f, app, Deco::Edge(false, cols, crate::theme::selected()), x0, top - 1);
         }
     }
     for (y, jid, name, group, mark) in faces {
@@ -434,9 +434,9 @@ pub fn draw_tip(f: &mut Frame, app: &mut App) {
     let label = truncate(&label, (screen.right().saturating_sub(x + 4) as usize).min(40));
     let rect = Rect::new(x, r.y, label.width() as u16 + 4, 1).intersection(screen);
     let line = Line::from(vec![
-        Span::styled(CAP_L, Style::new().fg(FIELD)),
-        Span::styled(format!(" {label} "), Style::new().fg(TEXT).bg(FIELD)),
-        Span::styled(CAP_R, Style::new().fg(FIELD)),
+        Span::styled(CAP_L, Style::new().fg(crate::theme::field())),
+        Span::styled(format!(" {label} "), Style::new().fg(crate::theme::text()).bg(crate::theme::field())),
+        Span::styled(CAP_R, Style::new().fg(crate::theme::field())),
     ]);
     f.render_widget(Clear, rect);
     f.render_widget(Paragraph::new(line), rect);

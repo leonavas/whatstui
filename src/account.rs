@@ -6,7 +6,7 @@ use crate::app::{App, Phase};
 use crate::bridge::Profile;
 use crate::config::{self, Opt};
 use crate::update::{Note, State};
-use crate::ui::{avatar_cells, dim, CAP_L, CAP_R, draw_avatar, phone, truncate, wrap, wrap_indexed, green, LINK_IN, TEXT};
+use crate::ui::{avatar_cells, dim, CAP_L, CAP_R, draw_avatar, phone, truncate, wrap, wrap_indexed, green};
 use chrono::{Datelike, Days, Local, TimeZone};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Margin, Position, Rect};
@@ -24,8 +24,6 @@ const MENU_W: u16 = 40;
 /// Rows the button takes at the foot of the sidebar, its top line included.
 pub const BUTTON_H: u16 = 3;
 const REPO: &str = "github.com/leonavas/whatstui";
-/// Under a menu row whose submenu is open.
-const OPENED: Color = Color::Indexed(236);
 
 fn version() -> String {
     format!("WhatsTUI v{}", env!("CARGO_PKG_VERSION"))
@@ -902,13 +900,13 @@ pub fn button(f: &mut Frame, app: &mut App, area: Rect) {
 /// The update button: its words and colours by where the update stands.
 fn update_pill(app: &App) -> Option<Line<'static>> {
     let (label, fg, bg) = match app.account.update.as_ref()? {
-        State::Available { ver, .. } => (format!("↑ {ver}"), Color::Black, green()),
+        State::Available { ver, .. } => (format!("↑ {ver}"), crate::theme::on_accent(Color::Black), green()),
         // Faded while it works: there is nothing to click.
-        State::Downloading { pct: Some(p), .. } => (tr!(format!("downloading {p}%"), format!("baixando {p}%")), Color::DarkGray, Color::Indexed(236)),
-        State::Downloading { .. } => (tr!("downloading…", "baixando…").into(), Color::DarkGray, Color::Indexed(236)),
-        State::Downloaded { .. } => (tr!("↻ install", "↻ instalar").into(), Color::Black, green()),
-        State::Installing { .. } => (tr!("installing…", "instalando…").into(), Color::DarkGray, Color::Indexed(236)),
-        State::Installed(_) => (tr!("↻ restart", "↻ reiniciar").into(), Color::Black, green()),
+        State::Downloading { pct: Some(p), .. } => (tr!(format!("downloading {p}%"), format!("baixando {p}%")), crate::theme::comment(), crate::theme::opened()),
+        State::Downloading { .. } => (tr!("downloading…", "baixando…").into(), crate::theme::comment(), crate::theme::opened()),
+        State::Downloaded { .. } => (tr!("↻ install", "↻ instalar").into(), crate::theme::on_accent(Color::Black), green()),
+        State::Installing { .. } => (tr!("installing…", "instalando…").into(), crate::theme::comment(), crate::theme::opened()),
+        State::Installed(_) => (tr!("↻ restart", "↻ reiniciar").into(), crate::theme::on_accent(Color::Black), green()),
     };
     Some(Line::from(vec![
         Span::styled(CAP_L, Style::new().fg(bg)),
@@ -926,7 +924,7 @@ fn head(f: &mut Frame, app: &mut App, area: Rect, under: &str, room: u16) {
         x += cols + 1;
     }
     let w = area.right().saturating_sub(x + 1);
-    let name_style = if app.account.menu.is_some() { Style::new().fg(green()).bold() } else { Style::new().fg(TEXT).bold() };
+    let name_style = if app.account.menu.is_some() { Style::new().fg(green()).bold() } else { Style::new().fg(crate::theme::text()).bold() };
     let lines = vec![
         Line::from(Span::styled(truncate(&my_name(app), w.saturating_sub(room) as usize), name_style)),
         Line::from(Span::styled(truncate(under, w as usize), dim())),
@@ -1019,7 +1017,7 @@ fn draw_menu(f: &mut Frame, app: &mut App) {
                 if *item == sel {
                     sub_y = row.y;
                     if sub.is_some() {
-                        style = Style::new().bg(OPENED);
+                        style = Style::new().bg(crate::theme::opened());
                     }
                 }
                 let right = if app.paused() { format!("{PAUSED} ›") } else { "›".into() };
@@ -1038,7 +1036,7 @@ fn draw_menu(f: &mut Frame, app: &mut App) {
             }
             Item::About => padded(tr!("About WhatsTUI", "Sobre o WhatsTUI"), "", iw),
             Item::Logout if confirm => {
-                style = style.fg(Color::Yellow).bold();
+                style = style.fg(crate::theme::yellow()).bold();
                 padded(tr!("Log out? Enter confirms", "Desconectar? Enter confirma"), "", iw)
             }
             _ => padded(tr!("Log out", "Desconectar"), "", iw),
@@ -1075,7 +1073,7 @@ fn draw_sub(f: &mut Frame, app: &mut App, main: Rect, y: u16, sel: Item) {
         let line = match item {
             Some(Item::Sep) => Line::from("─".repeat(iw)).style(dim()),
             None => {
-                let style = if paused && n == 0 { Style::new().fg(Color::Yellow) } else { dim() };
+                let style = if paused && n == 0 { Style::new().fg(crate::theme::yellow()) } else { dim() };
                 Line::from(padded(label, "", iw)).style(style)
             }
             Some(i) => {
@@ -1153,7 +1151,7 @@ fn draw_about(f: &mut Frame, app: &mut App) {
         Line::from("WhatsTUI").style(Style::new().fg(green()).bold()),
         Line::from(tr!(format!("version {}", env!("CARGO_PKG_VERSION")), format!("versão {}", env!("CARGO_PKG_VERSION")))).style(dim()),
         Line::default(),
-        Line::from(REPO).style(Style::new().fg(LINK_IN).underlined()),
+        Line::from(REPO).style(Style::new().fg(crate::theme::link_in()).underlined()),
         Line::default(),
         Line::from(hint).style(dim()),
     ];
@@ -1261,7 +1259,7 @@ fn draw_profile(f: &mut Frame, app: &mut App) {
         if edit.is_some() || a.saving.is_some() {
             style = style.patch(dim());
         } else if *act == Act::RemovePhoto && a.confirm_remove {
-            style = style.fg(Color::Yellow).bold();
+            style = style.fg(crate::theme::yellow()).bold();
         }
         lines.push(Line::from(padded(label, key, iw)).style(style));
     }

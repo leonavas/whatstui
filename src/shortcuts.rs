@@ -4,16 +4,14 @@
 
 use crate::app::App;
 use crate::config::ENTER_SENDS;
-use crate::ui::{dim, truncate, CAP_L, CAP_R, green, TEXT};
+use crate::ui::{dim, truncate, CAP_L, CAP_R, green};
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use unicode_width::UnicodeWidthStr;
 
-/// A key's chip: a shade lighter than the dialog.
-const KEY: Color = Color::Rgb(0x3B, 0x3E, 0x3E);
 /// Between the two columns.
 const GAP: u16 = 4;
 
@@ -130,9 +128,9 @@ fn sections(app: &App) -> Vec<Section> {
 
 fn chip(key: &str) -> [Span<'static>; 3] {
     [
-        Span::styled(CAP_L, Style::new().fg(KEY)),
-        Span::styled(key.to_string(), Style::new().fg(TEXT).bg(KEY)),
-        Span::styled(CAP_R, Style::new().fg(KEY)),
+        Span::styled(CAP_L, Style::new().fg(crate::theme::key())),
+        Span::styled(key.to_string(), Style::new().fg(crate::theme::text()).bg(crate::theme::key())),
+        Span::styled(CAP_R, Style::new().fg(crate::theme::key())),
     ]
 }
 

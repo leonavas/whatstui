@@ -4,11 +4,10 @@
 //! to all of them.
 
 use crate::app::{App, Phase};
-use crate::attach::{MENU_BG, MENU_HOVER};
 use crate::bridge::Chat;
 use crate::chatmenu::boxed;
 use crate::msgmenu::{BOX_OFF, BOX_ON};
-use crate::ui::{avatar_cells, dim, display_name, draw_avatar, green, phone, truncate, CAP_L, CAP_R, FIELD, META_IN, SEARCH, TEXT};
+use crate::ui::{avatar_cells, dim, display_name, draw_avatar, green, phone, truncate, CAP_L, CAP_R, SEARCH};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -265,39 +264,39 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     // Inside the blank rows boxed adds over and under.
     let n = h.saturating_sub(2);
     let y0 = rect.y + 1;
-    let base = Style::new().bg(MENU_BG);
+    let base = Style::new().bg(crate::theme::menu_bg());
     let mut lines: Vec<Line<'static>> = Vec::new();
 
     lines.push(row(
-        vec![Span::raw("  "), Span::styled(CLOSE, base.fg(META_IN)), Span::raw("   "), Span::styled(tr!("Forward messages to", "Encaminhar mensagens para"), base.fg(TEXT).add_modifier(Modifier::BOLD))],
+        vec![Span::raw("  "), Span::styled(CLOSE, base.fg(crate::theme::meta_in())), Span::raw("   "), Span::styled(tr!("Forward messages to", "Encaminhar mensagens para"), base.fg(crate::theme::text()).add_modifier(Modifier::BOLD))],
         w,
-        MENU_BG,
+        crate::theme::menu_bg(),
     ));
-    lines.push(row(Vec::new(), w, MENU_BG));
+    lines.push(row(Vec::new(), w, crate::theme::menu_bg()));
 
     // The search, a pill across, always with the keys.
-    let field = Style::new().bg(FIELD);
+    let field = Style::new().bg(crate::theme::field());
     let room = (w as usize).saturating_sub(4 + 2 + 4 + 1);
-    let (text, fg) = if query.is_empty() { (tr!("Search name or number", "Pesquisar nome ou número").to_string(), META_IN) } else { (query.clone(), TEXT) };
+    let (text, fg) = if query.is_empty() { (tr!("Search name or number", "Pesquisar nome ou número").to_string(), crate::theme::meta_in()) } else { (query.clone(), crate::theme::text()) };
     let text = truncate(&text, room);
     let pad = room.saturating_sub(text.width()) + 1;
     lines.push(row(
         vec![
             Span::raw("  "),
-            Span::styled(CAP_L, base.fg(FIELD)),
+            Span::styled(CAP_L, base.fg(crate::theme::field())),
             Span::styled(format!(" {SEARCH}  "), field.fg(green())),
             Span::styled(text, field.fg(fg)),
             Span::styled(" ".repeat(pad), field),
-            Span::styled(CAP_R, base.fg(FIELD)),
+            Span::styled(CAP_R, base.fg(crate::theme::field())),
         ],
         w,
-        MENU_BG,
+        crate::theme::menu_bg(),
     ));
     let caret = rect.x + 3 + 4 + query.width().min(room) as u16;
-    lines.push(row(Vec::new(), w, MENU_BG));
+    lines.push(row(Vec::new(), w, crate::theme::menu_bg()));
     let header = if targets.is_empty() { tr!("No chats found", "Nenhuma conversa encontrada") } else { tr!("Recent chats", "Conversas recentes") };
-    lines.push(row(vec![Span::styled(format!("  {header}"), base.fg(META_IN))], w, MENU_BG));
-    lines.push(row(Vec::new(), w, MENU_BG));
+    lines.push(row(vec![Span::styled(format!("  {header}"), base.fg(crate::theme::meta_in()))], w, crate::theme::menu_bg()));
+    lines.push(row(Vec::new(), w, crate::theme::menu_bg()));
 
     // The chats, scrolled to keep the highlighted one in view.
     let foot = if checked.is_empty() { 1 } else { 3 };
@@ -323,16 +322,16 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let mut pictures = Vec::new();
     for (i, t) in targets.iter().enumerate().skip(offset).take(fit) {
         let y = list_y + ((i - offset) as u16) * ROW_H;
-        let bg = if cur.as_ref() == Some(&t.jid) { MENU_HOVER } else { MENU_BG };
+        let bg = if cur.as_ref() == Some(&t.jid) { crate::theme::menu_hover() } else { crate::theme::menu_bg() };
         let on = Style::new().bg(bg);
-        let (glyph, gfg) = if checked.contains(&t.jid) { (BOX_ON, green()) } else { (BOX_OFF, META_IN) };
+        let (glyph, gfg) = if checked.contains(&t.jid) { (BOX_ON, green()) } else { (BOX_OFF, crate::theme::meta_in()) };
         let gap = " ".repeat(lead - 3);
         lines.push(row(
-            vec![Span::raw("  "), Span::styled(glyph, on.fg(gfg)), Span::raw(gap.clone()), Span::styled(truncate(&t.name, text_w), on.fg(TEXT))],
+            vec![Span::raw("  "), Span::styled(glyph, on.fg(gfg)), Span::raw(gap.clone()), Span::styled(truncate(&t.name, text_w), on.fg(crate::theme::text()))],
             w,
             bg,
         ));
-        lines.push(row(vec![Span::raw("   "), Span::raw(gap), Span::styled(truncate(&t.sub, text_w), on.fg(META_IN))], w, bg));
+        lines.push(row(vec![Span::raw("   "), Span::raw(gap), Span::styled(truncate(&t.sub, text_w), on.fg(crate::theme::meta_in()))], w, bg));
         lines.push(row(Vec::new(), w, bg));
         app.msg_menu.fwd.rows.push((Rect::new(rect.x, y, w, ROW_H), t.jid.clone()));
         if let Some((aw, _)) = cells {
@@ -340,7 +339,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         }
     }
     while lines.len() < n.saturating_sub(foot) as usize {
-        lines.push(row(Vec::new(), w, MENU_BG));
+        lines.push(row(Vec::new(), w, crate::theme::menu_bg()));
     }
 
     // Who it goes to, and the send button.
@@ -351,16 +350,16 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             .iter()
             .map(|j| all.iter().find(|t| t.jid == *j).map_or_else(|| phone(j), |t| if t.jid == mine { tr!("You", "Você").to_string() } else { t.name.clone() }))
             .collect();
-        let bar = Style::new().bg(MENU_HOVER);
+        let bar = Style::new().bg(crate::theme::menu_hover());
         let btn_w = 2 + SEND.width() + 2;
         let names = truncate(&names.join(", "), (w as usize).saturating_sub(btn_w + 6));
         let pad = (w as usize).saturating_sub(2 + names.width() + btn_w + 2);
-        let send = Style::new().fg(Color::Rgb(0x11, 0x1B, 0x21)).bg(green());
-        lines.push(row(Vec::new(), w, MENU_BG));
+        let send = Style::new().fg(crate::theme::on_accent(Color::Rgb(0x11, 0x1B, 0x21))).bg(green());
+        lines.push(row(Vec::new(), w, crate::theme::menu_bg()));
         lines.push(row(
             vec![
                 Span::styled("  ", bar),
-                Span::styled(names, bar.fg(META_IN)),
+                Span::styled(names, bar.fg(crate::theme::meta_in())),
                 Span::styled(" ".repeat(pad), bar),
                 Span::styled(CAP_L, bar.fg(green())),
                 Span::styled(format!(" {SEND} "), send),
@@ -368,13 +367,13 @@ pub fn draw(f: &mut Frame, app: &mut App) {
                 Span::styled("  ", bar),
             ],
             w,
-            MENU_HOVER,
+            crate::theme::menu_hover(),
         ));
         let sy = y0 + lines.len() as u16 - 1;
         app.msg_menu.fwd.send_btn = Rect::new(rect.right().saturating_sub(btn_w as u16 + 2), sy, btn_w as u16, 1);
     }
     let hint = truncate(tr!("  ↑↓ move · Enter selects · Alt+Enter sends · Esc closes", "  ↑↓ move · Enter marca · Alt+Enter envia · Esc fecha"), w as usize);
-    lines.push(row(vec![Span::styled(hint, dim().bg(MENU_BG))], w, MENU_BG));
+    lines.push(row(vec![Span::styled(hint, dim().bg(crate::theme::menu_bg()))], w, crate::theme::menu_bg()));
     lines.truncate(n as usize);
 
     let fwd = &mut app.msg_menu.fwd;

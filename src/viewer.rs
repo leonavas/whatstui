@@ -5,7 +5,7 @@
 //! ends the picture shows again with its play button, until it's closed.
 
 use crate::app::App;
-use crate::ui::{avatar_cells, day_label, display_name, draw_avatar, local, phone, truncate, wrap, CAP_L, CAP_R, META_IN, TEXT};
+use crate::ui::{avatar_cells, day_label, display_name, draw_avatar, local, phone, truncate, wrap, CAP_L, CAP_R};
 use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Alignment, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -16,10 +16,6 @@ use ratatui_image::{Image, Resize};
 use serde_json::json;
 use unicode_width::UnicodeWidthStr;
 
-/// WhatsApp Web's viewer, near black.
-pub(crate) const BACKDROP: Color = Color::Rgb(0x0B, 0x0E, 0x0F);
-/// A key's chip, as in "Atalhos de teclado".
-pub(crate) const KEY: Color = Color::Rgb(0x3B, 0x3E, 0x3E);
 /// The most a video is blown up past its own pixels; photos and stickers
 /// show at most at their real size.
 const MOST_ZOOM: u32 = 2;
@@ -312,7 +308,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
     };
     let md = m.media.clone().unwrap_or_default();
     let area = f.area();
-    f.render_widget(Block::new().style(Style::new().bg(BACKDROP)), area);
+    f.render_widget(Block::new().style(Style::new().bg(crate::theme::backdrop())), area);
 
     // The top bar: who sent it and when on the left, the keys on the right.
     let bar = Rect { height: 2.min(area.height), ..area };
@@ -328,10 +324,10 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
         let w = hint_w((k, l));
         let r = Rect::new(x, bar.y, w, 1).intersection(area);
         let spans = vec![
-            Span::styled(CAP_L, Style::new().fg(KEY)),
-            Span::styled(k, Style::new().fg(TEXT).bg(KEY)),
-            Span::styled(CAP_R, Style::new().fg(KEY)),
-            Span::styled(format!(" {l}"), Style::new().fg(META_IN)),
+            Span::styled(CAP_L, Style::new().fg(crate::theme::key())),
+            Span::styled(k, Style::new().fg(crate::theme::text()).bg(crate::theme::key())),
+            Span::styled(CAP_R, Style::new().fg(crate::theme::key())),
+            Span::styled(format!(" {l}"), Style::new().fg(crate::theme::meta_in())),
         ];
         f.render_widget(Paragraph::new(Line::from(spans)), r);
         match n.checked_sub(fav.is_some() as usize) {
@@ -369,8 +365,8 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
     let text_w = first.saturating_sub(text_x + 2) as usize;
     f.render_widget(
         Paragraph::new(vec![
-            Line::from(Span::styled(truncate(&name, text_w), Style::new().fg(TEXT).add_modifier(Modifier::BOLD))),
-            Line::from(Span::styled(truncate(&when, text_w), Style::new().fg(META_IN))),
+            Line::from(Span::styled(truncate(&name, text_w), Style::new().fg(crate::theme::text()).add_modifier(Modifier::BOLD))),
+            Line::from(Span::styled(truncate(&when, text_w), Style::new().fg(crate::theme::meta_in()))),
         ]),
         Rect::new(text_x, bar.y, text_w as u16, bar.height).intersection(area),
     );
@@ -391,7 +387,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
     let status = match app.notice.as_ref() {
         // Red for what went wrong; a save is good news.
         Some((n, _)) if ["Salvo", "Baixando", "Saved", "Downloading"].iter().any(|w| n.starts_with(w)) => Span::styled(n.clone(), Style::new().fg(crate::ui::green())),
-        Some((n, _)) => Span::styled(n.clone(), Style::new().fg(Color::Red)),
+        Some((n, _)) => Span::styled(n.clone(), Style::new().fg(crate::theme::red())),
         None => Span::styled(
             match state {
                 State::Loading => tr!("Downloading…", "Baixando…").to_string(),
@@ -400,7 +396,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
                 State::Idle if video => format!("{} · {}", crate::media::clock(md.seconds), tr!("Space or click plays", "Espaço ou clique toca")),
                 State::Idle => String::new(),
             },
-            Style::new().fg(META_IN),
+            Style::new().fg(crate::theme::meta_in()),
         ),
     };
     // Status row, the caption with a row before it, a row of margin.
@@ -471,7 +467,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
     let mut lines = vec![Line::from(status)];
     if !cap.is_empty() {
         lines.push(Line::default());
-        lines.extend(cap.into_iter().map(|l| Line::from(Span::styled(l, Style::new().fg(TEXT)))));
+        lines.extend(cap.into_iter().map(|l| Line::from(Span::styled(l, Style::new().fg(crate::theme::text())))));
     }
     let r = Rect::new(area.x + 2, y, area.width.saturating_sub(4), lines.len() as u16).intersection(area);
     f.render_widget(Paragraph::new(lines).alignment(Alignment::Center), r);

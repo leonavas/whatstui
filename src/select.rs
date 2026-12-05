@@ -6,7 +6,7 @@
 
 use crate::app::App;
 use crate::bridge::Msg;
-use crate::ui::{display_name, local, phone, TEXT};
+use crate::ui::{display_name, local, phone};
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::Frame;
@@ -138,7 +138,7 @@ pub fn draw(f: &mut Frame, app: &mut App, laid: Vec<Laid>, area: Rect, start: us
             let y = y0 + (row - start) as u16;
             for &(col, w, ..) in cells.iter().filter(|c| inside(ends, *row as isize, c.0, c.1)) {
                 for x in (col..col + w).map(|c| area.x as usize + c).filter(|&x| x < area.right() as usize) {
-                    buf[(x as u16, y)].set_bg(bg).set_fg(TEXT);
+                    buf[(x as u16, y)].set_bg(bg).set_fg(crate::theme::text());
                 }
             }
         }
