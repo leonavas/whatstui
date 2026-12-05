@@ -3,11 +3,11 @@
 //! first. The smiley in the message box or Alt+E opens it.
 
 use crate::app::{App, Focus};
-use crate::ui::{box_corners, draw_deco, CAP_L, CAP_R, DAY_PILL, FIELD, green, META_IN, SEARCH, TEXT};
+use crate::ui::{box_corners, draw_deco, CAP_L, CAP_R, green, SEARCH};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use emojis::{Emoji, Group, UnicodeVersion};
 use ratatui::layout::{Position, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, Paragraph};
 use ratatui::Frame;
@@ -31,10 +31,6 @@ const CELL: u16 = 4;
 const HEIGHT: u16 = 18;
 const MIN_W: u16 = 42;
 const MAX_RECENT: usize = 32;
-/// Under the highlighted emoji.
-const HOVER: Color = Color::Rgb(0x3B, 0x3D, 0x3D);
-/// The line the current tab's green sits on.
-const RULE: Color = Color::Rgb(0x2E, 0x2F, 0x2F);
 
 #[derive(Default)]
 pub struct Panel {
@@ -410,7 +406,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let cur = if p.query.is_empty() { current_tab(&rows, top, max_top) } else { None };
 
     let rounded = app.picker.is_some();
-    let bg = Style::new().bg(DAY_PILL);
+    let bg = Style::new().bg(crate::theme::day_pill());
     let edge = if rounded { Style::new() } else { bg };
     let blank = |edge: Style| Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(w as usize - 2), bg), Span::styled(" ", edge)]);
     let mut lines = vec![blank(edge)];
@@ -426,10 +422,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         let mid = s + (e - s - 1) / 2;
         let on = cur == Some(i);
         tabs.push(Span::styled(" ".repeat(mid - x), bg));
-        tabs.push(Span::styled(*icon, Style::new().fg(if on { TEXT } else { META_IN }).bg(DAY_PILL)));
+        tabs.push(Span::styled(*icon, Style::new().fg(if on { crate::theme::text() } else { crate::theme::meta_in() }).bg(crate::theme::day_pill())));
         x = mid + 1;
-        let (c, fg) = if on { ("━", green()) } else { ("─", RULE) };
-        rule.push(Span::styled(c.repeat(e - s), Style::new().fg(fg).bg(DAY_PILL)));
+        let (c, fg) = if on { ("━", green()) } else { ("─", crate::theme::panel_rule()) };
+        rule.push(Span::styled(c.repeat(e - s), Style::new().fg(fg).bg(crate::theme::day_pill())));
         tab_rects.push(Rect::new(area.x + 2 + s as u16, area.y + 1, (e - s) as u16, 2));
     }
     tabs.push(Span::styled(" ".repeat(iw - x + 2), bg));
@@ -439,10 +435,10 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     lines.push(blank(bg));
 
     // The search, a pill; what's typed shows its end.
-    let field = Style::new().fg(TEXT).bg(FIELD);
+    let field = Style::new().fg(crate::theme::text()).bg(crate::theme::field());
     let room = iw.saturating_sub(7);
     let (text, style) = if p.query.is_empty() {
-        (tr!("Search emoji", "Pesquisar emoji").to_string(), Style::new().fg(META_IN).bg(FIELD))
+        (tr!("Search emoji", "Pesquisar emoji").to_string(), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field()))
     } else {
         let mut t: Vec<&str> = p.query.graphemes(true).collect();
         while t.concat().width() > room {
@@ -453,11 +449,11 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let text_w = text.width().min(room);
     lines.push(Line::from(vec![
         Span::styled("  ", bg),
-        Span::styled(CAP_L, Style::new().fg(FIELD).bg(DAY_PILL)),
-        Span::styled(format!(" {SEARCH}  "), Style::new().fg(META_IN).bg(FIELD)),
+        Span::styled(CAP_L, Style::new().fg(crate::theme::field()).bg(crate::theme::day_pill())),
+        Span::styled(format!(" {SEARCH}  "), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field())),
         Span::styled(text, style),
         Span::styled(" ".repeat(room - text_w + 1), field),
-        Span::styled(CAP_R, Style::new().fg(FIELD).bg(DAY_PILL)),
+        Span::styled(CAP_R, Style::new().fg(crate::theme::field()).bg(crate::theme::day_pill())),
         Span::styled("  ", bg),
     ]));
     let caret = Position::new(area.x + 7 + if p.query.is_empty() { 0 } else { text_w as u16 }, area.y + 4);
@@ -472,15 +468,15 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         let mut spans = vec![Span::styled(" ".repeat(lead), bg)];
         let mut used = lead;
         if let Some(t) = r.title {
-            spans.push(Span::styled(t, Style::new().fg(META_IN).bg(DAY_PILL)));
+            spans.push(Span::styled(t, Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill())));
             used += t.width();
         }
         for (j, e) in r.items.iter().enumerate() {
             let i = r.start + j;
             let pad = " ".repeat(2usize.saturating_sub(e.width()));
             if i == p.sel {
-                let cap = Style::new().fg(HOVER).bg(DAY_PILL);
-                spans.extend([Span::styled(CAP_L, cap), Span::styled(*e, Style::new().bg(HOVER)), Span::styled(pad, Style::new().bg(HOVER)), Span::styled(CAP_R, cap)]);
+                let cap = Style::new().fg(crate::theme::hover()).bg(crate::theme::day_pill());
+                spans.extend([Span::styled(CAP_L, cap), Span::styled(*e, Style::new().bg(crate::theme::hover())), Span::styled(pad, Style::new().bg(crate::theme::hover())), Span::styled(CAP_R, cap)]);
             } else {
                 spans.extend([Span::styled(" ", bg), Span::styled(*e, bg), Span::styled(pad, bg), Span::styled(" ", bg)]);
             }
@@ -491,7 +487,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         lines.push(Line::from(spans));
     }
     if total == 0 {
-        lines.push(Line::from(Span::styled(format!("{}{}", " ".repeat(lead), tr!("No emoji found", "Nenhum emoji encontrado")), Style::new().fg(META_IN).bg(DAY_PILL))));
+        lines.push(Line::from(Span::styled(format!("{}{}", " ".repeat(lead), tr!("No emoji found", "Nenhum emoji encontrado")), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill()))));
     }
     while lines.len() < h as usize - 1 {
         lines.push(blank(bg));
@@ -507,7 +503,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     f.render_widget(Paragraph::new(lines), area);
     f.set_cursor_position(caret);
     if rounded {
-        for (row, col, d) in box_corners(0, h as usize, 0, w as usize, DAY_PILL, 0) {
+        for (row, col, d) in box_corners(0, h as usize, 0, w as usize, crate::theme::day_pill(), 0) {
             draw_deco(f, app, d, area.x + col as u16, area.y + row as u16);
         }
     }

@@ -4,8 +4,8 @@
 //! the full one comes.
 
 use crate::app::{App, Avatar};
-use crate::ui::{avatar_cells, display_name, draw_avatar, phone, truncate, CAP_L, CAP_R, META_IN, TEXT};
-use crate::viewer::{fit, BACKDROP, KEY};
+use crate::ui::{avatar_cells, display_name, draw_avatar, phone, truncate, CAP_L, CAP_R};
+use crate::viewer::{fit};
 use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::{Modifier, Style};
@@ -132,7 +132,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
     // The full picture's size, once it's here.
     let dims = p.photo.as_ref().map(|i| (i.width(), i.height()));
     let area = f.area();
-    f.render_widget(Block::new().style(Style::new().bg(BACKDROP)), area);
+    f.render_widget(Block::new().style(Style::new().bg(crate::theme::backdrop())), area);
 
     // The top bar: whose on the left, the keys on the right.
     let bar = Rect { height: 2.min(area.height), ..area };
@@ -144,10 +144,10 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
         let w = hint_w((k, l));
         let r = Rect::new(x, bar.y, w, 1).intersection(area);
         let spans = vec![
-            Span::styled(CAP_L, Style::new().fg(KEY)),
-            Span::styled(k, Style::new().fg(TEXT).bg(KEY)),
-            Span::styled(CAP_R, Style::new().fg(KEY)),
-            Span::styled(format!(" {l}"), Style::new().fg(META_IN)),
+            Span::styled(CAP_L, Style::new().fg(crate::theme::key())),
+            Span::styled(k, Style::new().fg(crate::theme::text()).bg(crate::theme::key())),
+            Span::styled(CAP_R, Style::new().fg(crate::theme::key())),
+            Span::styled(format!(" {l}"), Style::new().fg(crate::theme::meta_in())),
         ];
         f.render_widget(Paragraph::new(Line::from(spans)), r);
         btns[n] = r;
@@ -158,8 +158,8 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
     let text_w = btns[0].x.saturating_sub(text_x + 2) as usize;
     f.render_widget(
         Paragraph::new(vec![
-            Line::from(Span::styled(truncate(&name, text_w), Style::new().fg(TEXT).add_modifier(Modifier::BOLD))),
-            Line::from(Span::styled(truncate(&sub, text_w), Style::new().fg(META_IN))),
+            Line::from(Span::styled(truncate(&name, text_w), Style::new().fg(crate::theme::text()).add_modifier(Modifier::BOLD))),
+            Line::from(Span::styled(truncate(&sub, text_w), Style::new().fg(crate::theme::meta_in()))),
         ]),
         Rect::new(text_x, bar.y, text_w as u16, bar.height).intersection(area),
     );

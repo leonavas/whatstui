@@ -5,12 +5,11 @@
 //! follow.
 
 use crate::app::{App, Focus};
-use crate::attach::{MENU_BG, MENU_HOVER};
 use crate::bridge::Chat;
-use crate::ui::{box_corners, draw_deco, META_IN, TEXT};
+use crate::ui::{box_corners, draw_deco};
 use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
-use ratatui::style::{Color, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Clear, Paragraph};
 use ratatui::Frame;
@@ -364,8 +363,8 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         .iter()
         .map(|&(a, icon, text, more)| {
             let row = match (a == sel, a == Act::Mute && sub.is_some()) {
-                (true, _) | (_, true) => Style::new().bg(MENU_HOVER),
-                _ => Style::new().bg(MENU_BG),
+                (true, _) | (_, true) => Style::new().bg(crate::theme::menu_hover()),
+                _ => Style::new().bg(crate::theme::menu_bg()),
             };
             if a == Act::Mute {
                 sub_y = Some(area.y + 1 + items.iter().position(|x| *x == a).unwrap_or(0) as u16);
@@ -373,18 +372,18 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             if a == Act::Sep {
                 return separator(w);
             }
-            let fg = if confirm && a == sel { Color::Yellow } else { TEXT };
+            let fg = if confirm && a == sel { crate::theme::yellow() } else { crate::theme::text() };
             let pad = (w as usize).saturating_sub(8 + text.width() + more.width());
             Line::from(vec![
-                Span::styled(" ", Style::new().bg(MENU_BG)),
+                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
                 Span::styled("  ", row),
-                Span::styled(icon, row.fg(META_IN)),
+                Span::styled(icon, row.fg(crate::theme::meta_in())),
                 Span::styled("  ", row),
                 Span::styled(text, row.fg(fg)),
                 Span::styled(" ".repeat(pad), row),
-                Span::styled(more, row.fg(META_IN)),
+                Span::styled(more, row.fg(crate::theme::meta_in())),
                 Span::styled(" ", row),
-                Span::styled(" ", Style::new().bg(MENU_BG)),
+                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
             ])
         })
         .collect();
@@ -411,14 +410,14 @@ fn draw_sub(f: &mut Frame, app: &mut App, main: Rect, row_y: u16, sel: usize) {
     let lines: Vec<Line> = (0..MUTES.len())
         .map(|i| {
             let text = mute_label(i);
-            let row = if i == sel { Style::new().bg(MENU_HOVER) } else { Style::new().bg(MENU_BG) };
+            let row = if i == sel { Style::new().bg(crate::theme::menu_hover()) } else { Style::new().bg(crate::theme::menu_bg()) };
             let pad = (w as usize).saturating_sub(4 + text.width());
             Line::from(vec![
-                Span::styled(" ", Style::new().bg(MENU_BG)),
+                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
                 Span::styled("  ", row),
-                Span::styled(text, row.fg(TEXT)),
+                Span::styled(text, row.fg(crate::theme::text())),
                 Span::styled(" ".repeat(pad), row),
-                Span::styled(" ", Style::new().bg(MENU_BG)),
+                Span::styled(" ", Style::new().bg(crate::theme::menu_bg())),
             ])
         })
         .collect();
@@ -430,8 +429,8 @@ fn draw_sub(f: &mut Frame, app: &mut App, main: Rect, row_y: u16, sel: usize) {
 }
 
 pub(crate) fn separator(w: u16) -> Line<'static> {
-    let bg = Style::new().bg(MENU_BG);
-    Line::from(vec![Span::styled("  ", bg), Span::styled("─".repeat((w as usize).saturating_sub(4)), bg.fg(Color::DarkGray)), Span::styled("  ", bg)])
+    let bg = Style::new().bg(crate::theme::menu_bg());
+    Line::from(vec![Span::styled("  ", bg), Span::styled("─".repeat((w as usize).saturating_sub(4)), bg.fg(crate::theme::comment())), Span::styled("  ", bg)])
 }
 
 /// `lines` in a box of the menu color, a blank row over and under them, its
@@ -439,7 +438,7 @@ pub(crate) fn separator(w: u16) -> Line<'static> {
 pub(crate) fn boxed(f: &mut Frame, app: &mut App, area: Rect, lines: Vec<Line<'static>>) {
     let w = area.width as usize;
     let rounded = app.picker.is_some();
-    let bg = Style::new().bg(MENU_BG);
+    let bg = Style::new().bg(crate::theme::menu_bg());
     // The corner cells stay bare: the pictures round them.
     let edge = if rounded { Style::new() } else { bg };
     let blank = Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(w.saturating_sub(2)), bg), Span::styled(" ", edge)]);
@@ -449,7 +448,7 @@ pub(crate) fn boxed(f: &mut Frame, app: &mut App, area: Rect, lines: Vec<Line<'s
     f.render_widget(Clear, area);
     f.render_widget(Paragraph::new(all), area);
     if rounded && area.width > 1 && area.height > 1 {
-        for (row, col, d) in box_corners(0, area.height as usize, 0, w, MENU_BG, 0) {
+        for (row, col, d) in box_corners(0, area.height as usize, 0, w, crate::theme::menu_bg(), 0) {
             draw_deco(f, app, d, area.x + col as u16, area.y + row as u16);
         }
     }

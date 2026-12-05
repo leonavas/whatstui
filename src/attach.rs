@@ -5,7 +5,7 @@
 //! (wl-paste, else xclip), as slick does.
 
 use crate::app::{App, Focus, Phase};
-use crate::ui::{box_corners, draw_deco, FIELD, META_IN, TEXT};
+use crate::ui::{box_corners, draw_deco};
 use crate::Ev as AppEv;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use image::DynamicImage;
@@ -25,9 +25,6 @@ use unicode_width::UnicodeWidthStr;
 
 /// A card: three rows inside a rounded border.
 const CARD_ROWS: u16 = 5;
-pub(crate) const MENU_BG: Color = Color::Rgb(0x23, 0x31, 0x38);
-pub(crate) const MENU_HOVER: Color = Color::Rgb(0x18, 0x22, 0x29);
-const CARD_EDGE: Color = Color::Rgb(0x55, 0x58, 0x58);
 
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize, Debug)]
 #[serde(rename_all = "lowercase")]
@@ -70,10 +67,10 @@ impl Kind {
 
     fn icon(self) -> (&'static str, Color) {
         match self {
-            Kind::Image => (PICKS[1].icon, PICKS[1].color),
-            Kind::Video => ("\u{f03d}", PICKS[1].color),
-            Kind::Audio => (PICKS[2].icon, PICKS[2].color),
-            Kind::Document => (PICKS[0].icon, PICKS[0].color),
+            Kind::Image => (PICKS[1].icon, (PICKS[1].color)()),
+            Kind::Video => ("\u{f03d}", (PICKS[1].color)()),
+            Kind::Audio => (PICKS[2].icon, (PICKS[2].color)()),
+            Kind::Document => (PICKS[0].icon, (PICKS[0].color)()),
         }
     }
 
@@ -116,7 +113,7 @@ struct Pick {
     icon: &'static str,
     /// In English and in Portuguese: `name` gives the one in use.
     label: (&'static str, &'static str),
-    color: Color,
+    color: fn() -> Color,
     /// The chooser's filter; empty takes any file.
     exts: &'static [&'static str],
 }
@@ -128,9 +125,9 @@ impl Pick {
 }
 
 const PICKS: [Pick; 3] = [
-    Pick { icon: "\u{f15b}", label: ("Document", "Documento"), color: Color::Rgb(0x7F, 0x66, 0xFF), exts: &[] },
-    Pick { icon: "\u{f03e}", label: ("Photos & videos", "Fotos e vídeos"), color: Color::Rgb(0x00, 0x7B, 0xFC), exts: &["jpg", "jpeg", "png", "webp", "mp4", "m4v", "3gp"] },
-    Pick { icon: "\u{f025}", label: ("Audio", "Áudio"), color: Color::Rgb(0xFA, 0x65, 0x33), exts: &AUDIOS },
+    Pick { icon: "\u{f15b}", label: ("Document", "Documento"), color: crate::theme::pick_document, exts: &[] },
+    Pick { icon: "\u{f03e}", label: ("Photos & videos", "Fotos e vídeos"), color: crate::theme::pick_media, exts: &["jpg", "jpeg", "png", "webp", "mp4", "m4v", "3gp"] },
+    Pick { icon: "\u{f025}", label: ("Audio", "Áudio"), color: crate::theme::pick_audio, exts: &AUDIOS },
 ];
 
 #[derive(Default)]
@@ -421,7 +418,7 @@ pub fn draw_strip(f: &mut Frame, app: &mut App, area: Rect) {
         .map(|a| (a.key.clone(), a.name.clone(), a.size, a.kind, a.thumb.as_ref().map(|t| (t.width(), t.height()))))
         .collect();
     let inner_rows = CARD_ROWS - 2;
-    let field = Style::new().bg(FIELD);
+    let field = Style::new().bg(crate::theme::field());
     let mut x = area.x;
     for (i, (key, name, bytes, kind, dims)) in cards.iter().enumerate() {
         let picture = dims.filter(|_| pictures);
@@ -434,11 +431,11 @@ pub fn draw_strip(f: &mut Frame, app: &mut App, area: Rect) {
             let more = format!("+{}", cards.len() - i);
             let w = more.width() as u16;
             if x + w <= area.right() {
-                f.render_widget(Paragraph::new(more).style(Style::new().fg(META_IN).bg(FIELD)), Rect::new(x, area.y + CARD_ROWS / 2, w, 1));
+                f.render_widget(Paragraph::new(more).style(Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field())), Rect::new(x, area.y + CARD_ROWS / 2, w, 1));
             }
             break;
         }
-        let block = Block::bordered().border_type(BorderType::Rounded).border_style(Style::new().fg(CARD_EDGE)).style(field);
+        let block = Block::bordered().border_type(BorderType::Rounded).border_style(Style::new().fg(crate::theme::card_edge())).style(field);
         let inside = block.inner(card);
         f.render_widget(block, card);
         if picture.is_some() {
@@ -459,14 +456,14 @@ pub fn draw_strip(f: &mut Frame, app: &mut App, area: Rect) {
             let (icon, color) = kind.icon();
             let w = inside.width as usize;
             let lines = vec![
-                Line::from(vec![Span::styled(format!("{icon} "), Style::new().fg(color)), Span::styled(kind.label(), Style::new().fg(META_IN))]),
-                Line::from(cut(name, w)).fg(TEXT),
-                Line::from(size(*bytes)).fg(META_IN),
+                Line::from(vec![Span::styled(format!("{icon} "), Style::new().fg(color)), Span::styled(kind.label(), Style::new().fg(crate::theme::meta_in()))]),
+                Line::from(cut(name, w)).fg(crate::theme::text()),
+                Line::from(size(*bytes)).fg(crate::theme::meta_in()),
             ];
             f.render_widget(Paragraph::new(lines).style(field), inside);
         }
         let close = Rect::new(card.right() - 4, card.y, 3, 1);
-        f.render_widget(Paragraph::new(" ✕ ").style(Style::new().fg(TEXT).bg(FIELD).bold()), close);
+        f.render_widget(Paragraph::new(" ✕ ").style(Style::new().fg(crate::theme::text()).bg(crate::theme::field()).bold()), close);
         app.attach.close.push((close, key.clone()));
         x = card.right() + 1;
     }
@@ -486,20 +483,20 @@ pub fn draw_menu(f: &mut Frame, app: &mut App) {
     };
     let x = btn.x.saturating_sub(1);
     let rounded = app.picker.is_some();
-    let bg = Style::new().bg(MENU_BG);
+    let bg = Style::new().bg(crate::theme::menu_bg());
     // The corner cells stay bare: the pictures round them.
     let edge = if rounded { Style::new() } else { bg };
     let blank = Line::from(vec![Span::styled(" ", edge), Span::styled(" ".repeat(w as usize - 2), bg), Span::styled(" ", edge)]);
     let mut lines = vec![blank.clone()];
     for (i, p) in PICKS.iter().enumerate() {
-        let row = if i == sel { Style::new().bg(MENU_HOVER) } else { bg };
+        let row = if i == sel { Style::new().bg(crate::theme::menu_hover()) } else { bg };
         let pad = w as usize - 8 - p.name().width();
         lines.push(Line::from(vec![
             Span::styled(" ", bg),
             Span::styled("  ", row),
-            Span::styled(p.icon, row.fg(p.color)),
+            Span::styled(p.icon, row.fg((p.color)())),
             Span::styled("  ", row),
-            Span::styled(p.name(), row.fg(TEXT)),
+            Span::styled(p.name(), row.fg(crate::theme::text())),
             Span::styled(" ".repeat(pad + 1), row),
             Span::styled(" ", bg),
         ]));
@@ -510,7 +507,7 @@ pub fn draw_menu(f: &mut Frame, app: &mut App) {
     app.attach.menu_area = area;
     f.render_widget(Paragraph::new(lines), area);
     if rounded {
-        for (row, col, d) in box_corners(0, h as usize, 0, w as usize, MENU_BG, 0) {
+        for (row, col, d) in box_corners(0, h as usize, 0, w as usize, crate::theme::menu_bg(), 0) {
             draw_deco(f, app, d, x + col as u16, y + row as u16);
         }
     }
@@ -603,7 +600,7 @@ fn choose(p: &Pick) -> Result<Vec<PathBuf>, String> {
 /// One file through the same chooser (your profile photo), `label` already
 /// in the language in use; None when it's cancelled.
 pub(crate) fn choose_one(label: &'static str, exts: &'static [&'static str]) -> Result<Option<PathBuf>, String> {
-    choose(&Pick { icon: "", label: (label, label), color: Color::Reset, exts }).map(|v| v.into_iter().next())
+    choose(&Pick { icon: "", label: (label, label), color: crate::theme::pick_none, exts }).map(|v| v.into_iter().next())
 }
 
 // ---- the clipboard ---------------------------------------------------------
