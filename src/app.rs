@@ -87,6 +87,14 @@ impl Item {
     }
 }
 
+/// The messages that came unread into a chat as it was opened.
+pub struct UnreadMark {
+    pub chat: String,
+    pub count: usize,
+    /// The first of them, found once the chat's messages are in.
+    pub id: Option<String>,
+}
+
 /// An audio message as its bubble shows it.
 pub struct Audio {
     pub secs: u32,
@@ -197,6 +205,8 @@ pub struct App {
     pub names: HashMap<String, String>,
     /// A message to scroll to once its chat is on screen.
     pub jump: Option<String>,
+    /// The open chat's unread when it was opened: a divider over the first.
+    pub unread_mark: Option<UnreadMark>,
     pub profile: Option<ProfileView>,
     /// Lines up from the newest message.
     pub scroll: usize,
@@ -331,6 +341,7 @@ impl App {
             search_due: None,
             names: HashMap::new(),
             jump: None,
+            unread_mark: None,
             profile: None,
             scroll: 0,
             side_offset: 0,
@@ -614,6 +625,8 @@ impl App {
             self.scroll = 0;
             self.profile = None;
             self.switch_draft(&jid);
+            let count = self.chat(&jid).map_or(0, |c| c.unread as usize);
+            self.unread_mark = (count > 0).then(|| UnreadMark { chat: jid.clone(), count, id: None });
         }
         self.cmd(json!({"c": "history", "chat": jid, "limit": 400}));
         // Opened from outside while the window is elsewhere: read once it's seen.
@@ -1003,7 +1016,7 @@ impl App {
     }
 
     /// A click on an audio's button (`at` None) or on its track, `at` seconds in.
-    fn play(&mut self, chat: &str, id: &str, secs: u32, at: Option<f64>) {
+    pub(crate) fn play(&mut self, chat: &str, id: &str, secs: u32, at: Option<f64>) {
         match (self.player.of(chat, id).is_some(), at) {
             (true, Some(t)) => self.player.seek(t),
             (true, None) => self.player.toggle(),
@@ -1230,6 +1243,7 @@ impl App {
             Focus::Search => self.key_search(k),
             // A message picked with ↑: its keys, as slick's.
             Focus::Input if self.picked().is_some() => self.pick_key(k),
+            Focus::Input if self.read_only_open() => self.key_read_only(k),
             Focus::Input => self.key_input(k),
         }
     }
@@ -1300,10 +1314,26 @@ impl App {
         }
     }
 
-    /// To the message box, unless the open chat takes no messages.
+    /// To the open chat: its message box, or only its messages to pick
+    /// when it takes none.
     pub fn focus_input(&mut self) {
-        let read_only = self.open.as_deref().and_then(|j| self.chat(j)).is_some_and(|c| !c.read_only.is_empty());
-        self.focus = if read_only { Focus::Sidebar } else { Focus::Input };
+        self.focus = Focus::Input;
+    }
+
+    /// The open chat takes no messages from you (only admins send).
+    fn read_only_open(&self) -> bool {
+        self.open.as_deref().and_then(|j| self.chat(j)).is_some_and(|c| !c.read_only.is_empty())
+    }
+
+    /// The keys of a chat that takes no messages: ↑ or k picks the newest.
+    fn key_read_only(&mut self, k: KeyEvent) {
+        match k.code {
+            KeyCode::Esc | KeyCode::Tab => self.focus = Focus::Sidebar,
+            _ if crate::msgmenu::nav_delta(k) == Some(-1) => {
+                self.start_pick();
+            }
+            _ => {}
+        }
     }
 
     fn set_filter(&mut self, f: Filter) {
@@ -1441,6 +1471,9 @@ impl App {
     }
 
     pub(crate) fn insert(&mut self, s: &str) {
+        if self.read_only_open() {
+            return;
+        }
         let at = self.byte_at(self.caret);
         let s = s.replace("\r\n", "\n").replace('\r', "\n");
         self.input.insert_str(at, &s);

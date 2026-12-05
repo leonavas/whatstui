@@ -108,9 +108,9 @@ The first start shows a QR code: scan it in WhatsApp on your phone, under
 | `Space` / `Enter`, `b`, `p`, `o`, `Esc` / `q` | in the viewer: play or stop the video, save it to your downloads folder, save it and show it in the file manager, open it outside the app, close |
 | `PgUp` `PgDn` | scroll the conversation |
 | `Enter` / `Shift+Enter` | send / new line |
-| `↑` in an empty message box | pick a message, starting from the newest; the message box shows what the picked one takes |
+| `↑` in an empty message box, or in a chat where only admins write | pick a message, starting from the newest; the message box shows what the picked one takes |
 | `↑` `↓` / `k` `j` on a picked message | move to the one before or after (the conversation scrolls to keep it on screen; `↓` past the newest goes back to the box) |
-| `Enter`, `E`, `R`, `F`, `Del`, `m` on a picked message | open its photo or video, edit it (yours, within 15 minutes; `Esc` gives up), react, forward, delete, its menu |
+| `Enter`, `E`, `R`, `F`, `Del`, `m` on a picked message | open its photo or video or play its audio, edit it (yours, within 15 minutes; `Esc` gives up), react, forward, delete, its menu |
 | `Esc` / `Tab` on a picked message | back to the message box / to the chat list |
 | `Alt+R` | reply to the chat's last message; again, to the one before (`Esc` gives up) |
 | `Ctrl+B` / `Ctrl+I` | bold / italic (`Alt+B` / `Alt+I` where the terminal keeps them) |
@@ -183,6 +183,9 @@ change goes to WhatsApp, so your phone and other devices follow; changes made
 there show here too. A favorite added here reaches the phone once WhatsApp
 has sent this device its favorites (that is, once you have at least one
 favorite set on the phone); until then it's kept here only.
+
+A chat opened with unread messages starts at the first of them, under a
+"N unread messages" divider, as on the phone.
 
 A chat read on the phone stops being unread here, with read receipts on or
 off, and edits made on the phone change their message here too. Business

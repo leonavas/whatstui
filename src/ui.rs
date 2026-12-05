@@ -47,6 +47,14 @@ pub(crate) fn dim() -> Style {
     Style::new().fg(crate::theme::comment())
 }
 
+/// A pill in the middle of the conversation: a day, the unread divider.
+fn pill_line(label: String, fg: Color, width: usize) -> Line<'static> {
+    let pad = width.saturating_sub(label.width() + 2) / 2;
+    let mut spans = vec![Span::raw(" ".repeat(pad))];
+    spans.extend(pill(label, fg, crate::theme::day_pill()));
+    Line::from(spans)
+}
+
 fn pill(text: String, fg: Color, bg: Color) -> Vec<Span<'static>> {
     vec![
         Span::styled(CAP_L, Style::new().fg(bg)),
@@ -1244,8 +1252,26 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
     let now = app.player.now.as_ref().filter(|n| n.chat == jid);
     // In a group, the sender's picture by their first bubble, as WhatsApp Web shows it.
     let faces = cells.filter(|_| group && app.settings.on(crate::config::PHOTOS)).map(|(w, _)| w);
-    let (lines, decos, starts, bigs, links, audios, pics, senders, mut spots) = message_lines(msgs, msgs_area.width as usize, group, faces, cell_px(app), now, &|id: &str| app.expanded.contains(&(jid.clone(), id.to_string())));
+    // Opened with unread messages: a divider over the first, scrolled to once.
+    let mut to_unread = false;
+    if loaded && app.unread_mark.as_ref().is_some_and(|u| u.chat == jid && u.id.is_none()) {
+        let count = app.unread_mark.as_ref().map_or(0, |u| u.count);
+        match first_unread(msgs, count) {
+            Some(id) => {
+                if let Some(u) = app.unread_mark.as_mut() {
+                    u.id = Some(id);
+                }
+                to_unread = true;
+            }
+            None => app.unread_mark = None,
+        }
+    }
+    let unread = app.unread_mark.as_ref().filter(|u| u.chat == jid).and_then(|u| Some((u.id.clone()?, u.count)));
+    let (lines, decos, starts, bigs, links, audios, pics, senders, mut spots) = message_lines(msgs, msgs_area.width as usize, group, faces, cell_px(app), now, unread.as_ref().map(|(id, n)| (id.as_str(), *n)), &|id: &str| app.expanded.contains(&(jid.clone(), id.to_string())));
     let h = msgs_area.height as usize;
+    if let Some(&(_, row)) = unread.as_ref().filter(|_| to_unread).and_then(|(id, _)| starts.iter().find(|(m, _)| m == id)) {
+        app.scroll = lines.len().saturating_sub(row.saturating_sub(3) + h);
+    }
     // From a search result: that message in the middle of the screen.
     if let Some(id) = app.jump.clone().filter(|_| loaded) {
         if let Some(&(_, row)) = starts.iter().find(|(m, _)| *m == id) {
@@ -1678,11 +1704,19 @@ fn audio_rows(a: &Audio, now: Option<&Now>, from_me: bool, bg: Color, meta_fg: C
     ([top, under], icon_w, icon_w + 5, track_w)
 }
 
+/// The first of the last `count` messages from the others, or the oldest of
+/// them loaded.
+fn first_unread(msgs: &[Msg], count: usize) -> Option<String> {
+    msgs.iter().rev().filter(|m| !m.from_me).take(count).last().map(|m| m.id.clone())
+}
+
 /// Also where each message starts, by id. `cell` is a cell's pixels, when
 /// the terminal shows pictures; `now`, the open chat's audio playing.
 /// `faces`: the width of the pictures by a group's bubbles, None without them.
+/// `unread`: the first unread message and how many came, for the divider over it.
 /// `opened`: a long message opened past its "Ler mais".
-fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, cell: Option<(u32, u32)>, now: Option<&Now>, opened: &dyn Fn(&str) -> bool) -> Bubbles {
+#[allow(clippy::too_many_arguments)]
+fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, cell: Option<(u32, u32)>, now: Option<&Now>, unread: Option<(&str, usize)>, opened: &dyn Fn(&str) -> bool) -> Bubbles {
     let mut out: Vec<Line<'static>> = Vec::new();
     let mut decos = Vec::new();
     let mut starts = Vec::new();
@@ -1709,13 +1743,18 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
         let t = local(m.ts);
         let day = t.date_naive();
         if prev_day != Some(day) {
-            let label = format!(" {} ", day_label(t));
-            let pad = width.saturating_sub(label.width() + 2) / 2;
             out.push(Line::default());
-            let mut spans = vec![Span::raw(" ".repeat(pad))];
-            spans.extend(pill(label, crate::theme::meta_in(), crate::theme::day_pill()));
-            out.push(Line::from(spans));
+            out.push(pill_line(format!(" {} ", day_label(t)), crate::theme::meta_in(), width));
             prev_day = Some(day);
+            prev_sender = None;
+        }
+        if let Some((_, n)) = unread.filter(|(id, _)| *id == m.id) {
+            let label = match n {
+                1 => tr!(" 1 unread message ", " 1 mensagem não lida ").to_string(),
+                _ => tr!(format!(" {n} unread messages "), format!(" {n} mensagens não lidas ")),
+            };
+            out.push(Line::default());
+            out.push(pill_line(label, green(), width));
             prev_sender = None;
         }
         // A call: a pill in the middle, as the day's, with no menu.

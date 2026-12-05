@@ -80,7 +80,7 @@ fn sections(app: &App) -> Vec<Section> {
             tr!("Picked message", "Mensagem escolhida"),
             vec![
                 ("↑ ↓ / k j", tr!("Move between messages", "Mover entre as mensagens")),
-                ("Enter", tr!("Open the photo or video", "Abrir a foto ou o vídeo")),
+                ("Enter", tr!("Open the photo or video, play the audio", "Abrir a foto ou o vídeo, tocar o áudio")),
                 ("E", tr!("Edit (yours, for 15 minutes)", "Editar (suas, por 15 minutos)")),
                 ("R", tr!("React", "Reagir")),
                 ("F", tr!("Forward", "Encaminhar")),

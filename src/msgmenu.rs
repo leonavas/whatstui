@@ -607,7 +607,11 @@ impl App {
                 self.focus = Focus::Sidebar;
             }
             PickKey::Open => {
-                let md = self.find_msg(&chat, &id).and_then(|m| m.media.as_ref()).filter(|md| md.kind == "image" || md.kind == "video");
+                let Some(m) = self.find_msg(&chat, &id) else { return };
+                if let Some(a) = crate::app::audio_of(m).filter(|a| a.playable) {
+                    return self.play(&chat, &id, a.secs, None);
+                }
+                let md = m.media.as_ref().filter(|md| md.kind == "image" || md.kind == "video");
                 if let Some(md) = md {
                     let (video, gif) = (md.kind == "video", md.gif);
                     self.open_media(crate::app::MediaHit { rect: bubble.unwrap_or_default(), chat, id, video, gif });
