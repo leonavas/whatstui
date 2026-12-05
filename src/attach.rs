@@ -646,7 +646,7 @@ fn read_clipboard() -> Result<Clip, String> {
         a.name = format!("{}.{}", tr!("image", "imagem"), to.extension().unwrap_or_default().to_string_lossy());
         return Ok(Clip::Files(vec![a]));
     }
-    let text = types.lines().any(|l| l.starts_with("text/") || matches!(l.trim(), "UTF8_STRING" | "STRING" | "crate::theme::text()"));
+    let text = types.lines().any(|l| l.starts_with("text/") || matches!(l.trim(), "UTF8_STRING" | "STRING" | "TEXT"));
     if !text {
         return Ok(Clip::Empty);
     }

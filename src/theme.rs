@@ -158,18 +158,26 @@ pub fn init_palette() {
     let _ = PALETTE.set(loaded);
 }
 
-/// `key = "#rrggbb"  # comment` lines; anything else (headers, comments, a
-/// stray gutter) is skipped. `bg` and `fg` are needed; the rest fall back to
-/// shades of those two.
+/// The `key = "#rrggbb"` lines of the `[palette]` table; other tables,
+/// comments and values are skipped. `bg` and `fg` are needed; the rest fall
+/// back to shades of those two.
 fn parse_palette(text: &str) -> Option<Palette> {
     let mut found = std::collections::HashMap::new();
-    for line in text.lines() {
+    let mut table = "";
+    for line in text.lines().map(str::trim) {
+        if let Some((name, _)) = line.strip_prefix('[').and_then(|l| l.split_once(']')) {
+            table = name.trim();
+            continue;
+        }
+        if table != "palette" {
+            continue;
+        }
         let Some((k, v)) = line.split_once('=') else { continue };
-        let key = k.split_whitespace().last().unwrap_or("").trim_matches(|c: char| !c.is_ascii_alphanumeric() && c != '_');
-        // The first #rrggbb of the value (a comment's # comes after it).
-        let Some(at) = v.char_indices().find_map(|(i, c)| (c == '#' && v.get(i + 1..i + 7).is_some_and(|h| h.chars().all(|c| c.is_ascii_hexdigit()))).then_some(i)) else { continue };
-        if let Some(c) = hex(&v[at + 1..at + 7]) {
-            found.insert(key.to_string(), c);
+        let v = v.trim();
+        let Some(q) = v.chars().next().filter(|&q| q == '"' || q == '\'') else { continue };
+        let Some((h, _)) = v[1..].split_once(q) else { continue };
+        if let Some(c) = h.strip_prefix('#').filter(|h| h.chars().all(|c| c.is_ascii_hexdigit())).and_then(hex) {
+            found.insert(k.trim().to_string(), c);
         }
     }
     let (bg, fg) = (*found.get("bg")?, *found.get("fg")?);
@@ -314,11 +322,11 @@ pub fn play() -> Color {
 }
 /// What the pointer is over in a panel.
 pub fn hover() -> Color {
-    pc(|p| p.surface, dark(0x3B3D3D))
+    pc(|p| mix(p.surface, p.fg, 0.1), dark(0x3B3D3D))
 }
 /// A key's cap in the shortcuts and the viewer.
 pub fn key() -> Color {
-    pc(|p| p.surface, dark(0x3B3E3E))
+    pc(|p| mix(p.surface, p.fg, 0.1), dark(0x3B3E3E))
 }
 /// Behind a picture in the viewer.
 pub fn backdrop() -> Color {
@@ -330,7 +338,7 @@ pub fn menu_bg() -> Color {
 }
 /// The row of a menu the pointer is over.
 pub fn menu_hover() -> Color {
-    pc(|p| p.surface, dark(0x182229))
+    pc(|p| mix(p.surface, p.fg, 0.1), dark(0x182229))
 }
 /// The edge of a card.
 pub fn card_edge() -> Color {
@@ -545,12 +553,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn palette_as_pasted() {
-        let text = "   4 │\n   5 │ [palette]\n   6 │ bg = \"`#dcddea`\"       # fondo\n   7 │ bg_alt = \"#d5d7e7\"   # popups\n  12 │ fg = \"#292b45\"       # texto\n  18 │ blue = \"#4c59a3\"     # NORMAL\n  21 │ accent = \"#5058b1\"   # panel activo\n";
+    fn palette_table() {
+        let text = "# light\n[palette]\nbg = \"#dcddea\"       # background\nbg_alt = '#d5d7e7'\nfg = \"#292b45\"\nblue = \"#4c59a3\"\naccent = \"#5058b1\"\n\n[other]\nsurface = \"#000000\"\n";
         let p = parse_palette(text).expect("palette");
         assert_eq!((p.bg, p.bg_alt, p.fg, p.blue, p.accent), (0xdcddea, 0xd5d7e7, 0x292b45, 0x4c59a3, 0x5058b1));
-        // What isn't given falls back to shades of bg and fg.
         assert_eq!(p.surface, mix(0xdcddea, 0x292b45, 0.1));
+    }
+
+    #[test]
+    fn palette_outside_table_ignored() {
+        assert!(parse_palette("bg = \"#000000\"\nfg = \"#ffffff\"\n").is_none());
     }
 
     #[test]
