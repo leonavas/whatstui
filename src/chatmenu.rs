@@ -7,7 +7,7 @@
 use crate::app::{App, Focus};
 use crate::bridge::Chat;
 use crate::ui::{box_corners, draw_deco};
-use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
 use ratatui::style::Style;
 use ratatui::text::{Line, Span};
@@ -109,6 +109,23 @@ fn label(a: Act, c: &Chat, confirm: bool) -> (&'static str, &'static str, &'stat
     }
 }
 
+/// The same letter on the highlighted chat in the list and in its menu.
+fn act_of_key(k: KeyEvent) -> Option<Act> {
+    if k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) {
+        return None;
+    }
+    Some(match k.code {
+        KeyCode::Char('a') => Act::Archive,
+        KeyCode::Char('p') => Act::Pin,
+        KeyCode::Char('u') => Act::Read,
+        KeyCode::Char('M') => Act::Mute,
+        KeyCode::Char('f') => Act::Favorite,
+        KeyCode::Char('c') => Act::Clear,
+        KeyCode::Delete => Act::Delete,
+        _ => return None,
+    })
+}
+
 fn step(items: &[Act], cur: Act, delta: isize) -> Act {
     let n = items.len() as isize;
     let mut i = items.iter().position(|x| *x == cur).unwrap_or(0) as isize;
@@ -144,6 +161,30 @@ impl App {
             None => Position::new(self.side_list.right().saturating_sub(2), self.side_list.y),
         };
         self.open_chat_menu(c.jid, at, true);
+    }
+
+    /// A chat action's letter on the list: done on the highlighted chat as
+    /// its menu would; mute and delete leave the menu open on their step.
+    pub fn chat_key_here(&mut self, k: KeyEvent) -> bool {
+        let Some(a) = act_of_key(k) else { return false };
+        self.chat_menu_here();
+        self.chat_menu_letter(a);
+        true
+    }
+
+    /// `a` in the open menu: its item, when the chat has it.
+    fn chat_menu_letter(&mut self, a: Act) {
+        let Some(p) = self.chat_menu.popup.as_ref() else { return };
+        if !self.chat(&p.jid).is_some_and(|c| acts(c).contains(&a)) {
+            self.chat_menu.popup = None;
+            return;
+        }
+        if let Some(p) = self.chat_menu.popup.as_mut() {
+            if p.sel != a {
+                (p.sel, p.confirm) = (a, false);
+            }
+        }
+        self.choose_act(a);
     }
 
     fn act(&mut self, jid: &str, action: &str, extra: serde_json::Value) {
@@ -228,6 +269,10 @@ impl App {
         let items = self.chat(&p.jid).map(acts).unwrap_or_default();
         let Some(p) = self.chat_menu.popup.as_mut() else { return false };
         let go = matches!(k.code, KeyCode::Enter | KeyCode::Right | KeyCode::Char('l' | ' '));
+        if let (None, Some(a)) = (p.sub, act_of_key(k)) {
+            self.chat_menu_letter(a);
+            return true;
+        }
         match p.sub {
             Some(s) => match k.code {
                 KeyCode::Up | KeyCode::Char('k') => p.sub = Some((s + MUTES.len() - 1) % MUTES.len()),

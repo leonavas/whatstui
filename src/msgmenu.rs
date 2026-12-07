@@ -115,7 +115,12 @@ pub struct Pick {
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum PickKey {
     Move(isize),
+    /// To the oldest (false) or newest (true) loaded message.
+    Edge(bool),
     Open,
+    Reply,
+    Copy,
+    Info,
     Edit,
     React,
     Forward,
@@ -142,11 +147,20 @@ fn pick_key_of(k: KeyEvent) -> Option<PickKey> {
     if let Some(d) = nav_delta(k) {
         return Some(PickKey::Move(d));
     }
+    if k.modifiers.contains(KeyModifiers::ALT) && matches!(k.code, KeyCode::Char('r' | 'R')) {
+        return Some(PickKey::Reply);
+    }
+    if k.modifiers.contains(KeyModifiers::CONTROL) && matches!(k.code, KeyCode::Char('c')) {
+        return Some(PickKey::Copy);
+    }
     if k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) {
         return None;
     }
     Some(match k.code {
         KeyCode::Enter => PickKey::Open,
+        KeyCode::Home | KeyCode::Char('g') => PickKey::Edge(false),
+        KeyCode::End | KeyCode::Char('G') => PickKey::Edge(true),
+        KeyCode::Char('i' | 'I') => PickKey::Info,
         KeyCode::Char('e' | 'E') => PickKey::Edit,
         KeyCode::Char('r' | 'R') => PickKey::React,
         KeyCode::Char('f' | 'F') => PickKey::Forward,
@@ -583,6 +597,13 @@ impl App {
         self.msg_menu.pick = Some(Pick { chat, id });
     }
 
+    fn pick_edge(&mut self, chat: &str, last: bool) {
+        let ids = self.pickable(chat, false);
+        let Some(id) = (if last { ids.last() } else { ids.first() }).cloned() else { return };
+        self.show_msg(&id);
+        self.msg_menu.pick = Some(Pick { chat: chat.to_string(), id });
+    }
+
     /// Messages leaving the chat: the picked one, if among them, gives way
     /// to its neighbor.
     fn repick(&mut self, chat: &str, gone: &[String]) {
@@ -601,6 +622,8 @@ impl App {
         let popup = |sel| Popup { chat: chat.clone(), id: id.clone(), sel, at, right: true };
         match key {
             PickKey::Move(d) => self.pick_move(d),
+            PickKey::Edge(last) => self.pick_edge(&chat, last),
+            PickKey::Open if acts.contains(&Act::Maps) => self.msg_act(popup(Act::Maps), Act::Maps),
             PickKey::Leave => self.msg_menu.pick = None,
             PickKey::ToList => {
                 self.msg_menu.pick = None;
@@ -617,6 +640,12 @@ impl App {
                     self.open_media(crate::app::MediaHit { rect: bubble.unwrap_or_default(), chat, id, video, gif });
                 }
             }
+            PickKey::Reply if acts.contains(&Act::Reply) => self.msg_act(popup(Act::Reply), Act::Reply),
+            PickKey::Reply => self.note(tr!("Can't reply to this message", "Não dá para responder a essa mensagem")),
+            PickKey::Copy if acts.contains(&Act::Copy) => self.msg_act(popup(Act::Copy), Act::Copy),
+            PickKey::Copy => self.note(tr!("This message has no text to copy", "Essa mensagem não tem texto para copiar")),
+            PickKey::Info if acts.contains(&Act::Info) => self.msg_act(popup(Act::Info), Act::Info),
+            PickKey::Info => self.note(tr!("Info only for your own sent messages", "Dados só das suas mensagens enviadas")),
             PickKey::Edit if !self.find_msg(&chat, &id).is_some_and(|m| m.from_me) => {
                 self.note(tr!("Only your own messages can be edited", "Só dá para editar as suas mensagens"));
             }
@@ -736,7 +765,7 @@ impl App {
             }
             return true;
         }
-        if self.msg_menu.select.is_none() && k.modifiers.contains(KeyModifiers::ALT) && matches!(k.code, KeyCode::Char('r' | 'R')) {
+        if self.msg_menu.select.is_none() && self.picked().is_none() && k.modifiers.contains(KeyModifiers::ALT) && matches!(k.code, KeyCode::Char('r' | 'R')) {
             self.reply_step();
             return true;
         }
@@ -1243,8 +1272,12 @@ mod tests {
         assert_eq!(pick_key_of(key(KeyCode::Char('m'), none)), Some(PickKey::Menu));
         assert_eq!(pick_key_of(key(KeyCode::Esc, none)), Some(PickKey::Leave));
         assert_eq!(pick_key_of(key(KeyCode::Tab, none)), Some(PickKey::ToList));
-        // Alt+R stays the reply's.
-        assert_eq!(pick_key_of(key(KeyCode::Char('r'), KeyModifiers::ALT)), None);
+        assert_eq!(pick_key_of(key(KeyCode::Char('r'), KeyModifiers::ALT)), Some(PickKey::Reply));
+        assert_eq!(pick_key_of(key(KeyCode::Char('c'), KeyModifiers::CONTROL)), Some(PickKey::Copy));
+        assert_eq!(pick_key_of(key(KeyCode::Char('i'), none)), Some(PickKey::Info));
+        assert_eq!(pick_key_of(key(KeyCode::Char('g'), none)), Some(PickKey::Edge(false)));
+        assert_eq!(pick_key_of(key(KeyCode::Char('G'), shift)), Some(PickKey::Edge(true)));
+        assert_eq!(pick_key_of(key(KeyCode::End, none)), Some(PickKey::Edge(true)));
         assert_eq!(pick_key_of(key(KeyCode::Char('x'), none)), None);
     }
 

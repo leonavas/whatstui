@@ -97,20 +97,27 @@ The first start shows a QR code: scan it in WhatsApp on your phone, under
 | `↑` `↓` / `k` `j`, `g` `G` | move through the chats |
 | `Enter` / `→` / `l` | open the chat |
 | `Ctrl+N` / `Ctrl+P` | open the next or previous chat |
+| `Alt+↓` / `Alt+↑` | open the next or previous chat with unread messages |
 | `/`, `Ctrl+K` | search chats, contacts, messages and phone numbers (`Ctrl+K` from anywhere, the message box too) |
 | `1` `2` `3` `4` | all chats, unread, favorites, groups |
 | `m` | the chat's menu: archive, pin, mark read or unread, mute, favorite, clear, delete |
+| `a` `p` `u` `M` `f` `c` `Del` | on the highlighted chat (and in its menu): archive, pin, mark read or unread, mute, favorite, clear, delete (clear and delete ask: the same key again or `Enter` confirms) |
 | `Esc` / `←` | out of the archived chats |
+| `Esc` | close the open chat (from the message box or the list; a reply or an edit is given up first) |
 | `Tab` | between the chat list and the message box |
 | `i` | the contact's or group's details |
 | `Space` | play or pause the open chat's last audio |
 | `v` | open the open chat's last video in the viewer |
-| `Space` / `Enter`, `b`, `p`, `o`, `Esc` / `q` | in the viewer: play or stop the video, save it to your downloads folder, save it and show it in the file manager, open it outside the app, close |
+| `Space` / `Enter`, `b`, `p`, `o`, `f`, `Esc` / `q` | in the viewer: play or stop the video, save it to your downloads folder, save it and show it in the file manager, open it outside the app, a sticker to or from your favorites, close |
 | `PgUp` `PgDn` | scroll the conversation |
+| `Ctrl+End` | back to the newest message |
 | `Enter` / `Shift+Enter` | send / new line |
+| `Ctrl+←` `Ctrl+→`, `Home` `End`, `Ctrl+W`, `Ctrl+U` | in the message box: a word left or right, start or end, delete the word before, delete everything |
+| `Backspace` in an empty message box | remove the last attachment |
 | `↑` in an empty message box, or in a chat where only admins write | pick a message, starting from the newest; the message box shows what the picked one takes |
 | `↑` `↓` / `k` `j` on a picked message | move to the one before or after (the conversation scrolls to keep it on screen; `↓` past the newest goes back to the box) |
-| `Enter`, `E`, `R`, `F`, `Del`, `m` on a picked message | open its photo or video or play its audio, edit it (yours, within 15 minutes; `Esc` gives up), react, forward, delete, its menu |
+| `g` `G` / `Home` `End` on a picked message | to the oldest or newest loaded |
+| `Enter`, `Alt+R`, `Ctrl+C`, `i`, `E`, `R`, `F`, `Del`, `m` on a picked message | open its photo, video or place (in Maps) or play its audio, reply, copy, its info (yours), edit it (yours, within 15 minutes; `Esc` gives up), react, forward, delete, its menu |
 | `Esc` / `Tab` on a picked message | back to the message box / to the chat list |
 | `Alt+R` | reply to the chat's last message; again, to the one before (`Esc` gives up) |
 | `Ctrl+B` / `Ctrl+I` | bold / italic (`Alt+B` / `Alt+I` where the terminal keeps them) |

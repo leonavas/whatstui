@@ -323,7 +323,14 @@ pub struct App {
 
 impl App {
     pub fn new(tx: Sender<Ev>, picker: Option<Picker>, owner: bool) -> App {
-        let mut app = App {
+        let mut app = App::without_bridge(tx, picker, owner);
+        app.start();
+        app.load_drafts();
+        app
+    }
+
+    fn without_bridge(tx: Sender<Ev>, picker: Option<Picker>, owner: bool) -> App {
+        App {
             phase: Phase::Starting,
             chats: Vec::new(),
             cursor: None,
@@ -408,10 +415,7 @@ impl App {
             bridge: None,
             bridge_generation: 0,
             tx,
-        };
-        app.start();
-        app.load_drafts();
-        app
+        }
     }
 
     fn start(&mut self) {
@@ -643,6 +647,26 @@ impl App {
         self.move_cursor(delta);
         if let Some(Item::Chat(c)) = self.current() {
             self.open_chat(c.jid);
+        }
+    }
+
+    /// Alt+↓ / Alt+↑: the next or previous chat in the list with unread
+    /// messages, opened.
+    fn step_unread(&mut self, delta: isize) {
+        let list: Vec<(String, bool)> = self.visible().iter().map(|c| (c.jid.clone(), c.unread > 0)).collect();
+        let here = self.open.clone().or_else(|| self.cursor.as_deref().and_then(|c| c.strip_prefix("c:")).map(String::from));
+        let start = here.as_ref().and_then(|h| list.iter().position(|(j, _)| j == h));
+        let n = list.len();
+        let next = (1..=n)
+            .map(|s| match start {
+                Some(i) => (i as isize + s as isize * delta).rem_euclid(n as isize) as usize,
+                None if delta > 0 => s - 1,
+                None => n - s,
+            })
+            .find(|&i| list[i].1 && Some(&list[i].0) != here.as_ref());
+        match next {
+            Some(i) => self.open_chat(list[i].0.clone()),
+            None => self.note(tr!("No unread chats", "Nenhuma conversa não lida")),
         }
     }
 
@@ -1176,6 +1200,8 @@ impl App {
                 self.copy_picked();
             } else if self.text_sel.active() {
                 self.copy_selection();
+            } else if self.picked().is_some() {
+                self.pick_key(k);
             } else {
                 self.quit = true;
             }
@@ -1203,6 +1229,7 @@ impl App {
             return;
         }
         let page = (self.msgs_area.height as usize / 2).max(1);
+        let alt = k.modifiers.contains(KeyModifiers::ALT);
         if k.code == KeyCode::Esc && self.text_sel.active() {
             self.text_sel.clear();
             return;
@@ -1226,6 +1253,13 @@ impl App {
             KeyCode::Char('k' | 'K') if ctrl => {
                 self.emoji_panel.open = false;
                 self.focus = Focus::Search;
+                return;
+            }
+            KeyCode::Down if alt => return self.step_unread(1),
+            KeyCode::Up if alt => return self.step_unread(-1),
+            KeyCode::End if ctrl => {
+                self.scroll = 0;
+                self.msg_menu.pick = None;
                 return;
             }
             KeyCode::PageUp => {
@@ -1265,6 +1299,7 @@ impl App {
             KeyCode::Char('3') => self.set_filter(Filter::Favorites),
             KeyCode::Char('4') => self.set_filter(Filter::Groups),
             KeyCode::Char('m') => self.chat_menu_here(),
+            _ if self.chat_key_here(k) => {}
             KeyCode::Left | KeyCode::Char('h') if self.archived => self.show_archived(false),
             KeyCode::Tab if self.open.is_some() => self.focus_input(),
             // Ctrl+I is Tab to the terminal; `i` here instead.
@@ -1276,6 +1311,7 @@ impl App {
             KeyCode::Char('v') => self.play_last_video(),
             // Out of the archived chats once nothing's searched.
             KeyCode::Esc if self.archived && self.search.is_empty() => self.show_archived(false),
+            KeyCode::Esc if self.search.is_empty() && self.open.is_some() => self.close_chat(),
             KeyCode::Esc => {
                 self.search.clear();
                 self.found = None;
@@ -1328,7 +1364,8 @@ impl App {
     /// The keys of a chat that takes no messages: ↑ or k picks the newest.
     fn key_read_only(&mut self, k: KeyEvent) {
         match k.code {
-            KeyCode::Esc | KeyCode::Tab => self.focus = Focus::Sidebar,
+            KeyCode::Esc => self.close_chat(),
+            KeyCode::Tab => self.focus = Focus::Sidebar,
             _ if crate::msgmenu::nav_delta(k) == Some(-1) => {
                 self.start_pick();
             }
@@ -1421,7 +1458,8 @@ impl App {
             KeyCode::Enter => self.send(),
             KeyCode::Esc if self.msg_menu.editing.is_some() => self.cancel_edit(),
             KeyCode::Esc if self.replying() => self.cancel_reply(),
-            KeyCode::Esc | KeyCode::Tab => self.focus = Focus::Sidebar,
+            KeyCode::Esc => self.close_chat(),
+            KeyCode::Tab => self.focus = Focus::Sidebar,
             KeyCode::Backspace if self.caret > 0 => {
                 self.caret -= 1;
                 self.remove_at(self.caret);
@@ -1636,5 +1674,167 @@ impl App {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn app() -> App {
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let mut app = App::without_bridge(tx, None, false);
+        app.phase = Phase::Ready;
+        app
+    }
+
+    fn chat(jid: &str, unread: u32) -> Chat {
+        serde_json::from_value(json!({
+            "jid": jid, "name": jid, "last_ts": 0, "unread": unread, "pinned": false,
+            "archived": false, "muted": false, "preview": "", "from_me": false,
+        }))
+        .unwrap()
+    }
+
+    fn msg(chat: &str, id: &str, ts: i64, extra: Value) -> Msg {
+        let mut v = json!({"chat": chat, "id": id, "sender": "x@s.whatsapp.net", "sender_name": "X", "from_me": false, "ts": ts, "text": "hi", "status": 0});
+        if let (Some(o), Value::Object(e)) = (v.as_object_mut(), extra) {
+            o.extend(e);
+        }
+        serde_json::from_value(v).unwrap()
+    }
+
+    fn press(app: &mut App, code: KeyCode, mods: KeyModifiers) {
+        app.key(KeyEvent::new(code, mods));
+    }
+
+    fn plain(app: &mut App, code: KeyCode) {
+        press(app, code, KeyModifiers::NONE);
+    }
+
+    /// Two chats, "a" open with three messages, the message box focused.
+    fn opened() -> App {
+        let mut app = app();
+        app.chats = vec![chat("a", 0), chat("b", 0)];
+        app.msgs.insert("a".into(), vec![msg("a", "1", 1, json!({})), msg("a", "2", 2, json!({})), msg("a", "3", 3, json!({}))]);
+        app.open_chat("a".into());
+        app.focus_input();
+        app
+    }
+
+    #[test]
+    fn esc_closes_the_chat_and_keeps_it() {
+        let mut app = opened();
+        app.input = "draft".into();
+        plain(&mut app, KeyCode::Esc);
+        assert_eq!(app.open, None);
+        assert!(app.focus == Focus::Sidebar);
+        assert!(app.chats.iter().any(|c| c.jid == "a" && !c.archived));
+        assert_eq!(app.msgs["a"].len(), 3);
+        app.open_chat("a".into());
+        assert_eq!(app.input, "draft");
+    }
+
+    #[test]
+    fn esc_gives_up_the_reply_first() {
+        let mut app = opened();
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::ALT);
+        assert!(app.replying());
+        plain(&mut app, KeyCode::Esc);
+        assert!(!app.replying());
+        assert_eq!(app.open.as_deref(), Some("a"));
+        plain(&mut app, KeyCode::Esc);
+        assert_eq!(app.open, None);
+    }
+
+    #[test]
+    fn esc_on_the_list_closes_the_chat_and_tab_does_not() {
+        let mut app = opened();
+        plain(&mut app, KeyCode::Tab);
+        assert!(app.focus == Focus::Sidebar);
+        assert_eq!(app.open.as_deref(), Some("a"));
+        plain(&mut app, KeyCode::Esc);
+        assert_eq!(app.open, None);
+    }
+
+    #[test]
+    fn enter_opens_a_forwarded_photo() {
+        let mut app = opened();
+        let photo = json!({"forwarded": 1, "text": "📷 Photo", "media": {"kind": "image", "mime": "image/jpeg"}});
+        app.msgs.get_mut("a").unwrap().push(msg("a", "fwd", 4, photo));
+        plain(&mut app, KeyCode::Up);
+        assert_eq!(app.picked(), Some(("a".into(), "fwd".into())));
+        plain(&mut app, KeyCode::Enter);
+        assert_eq!(app.open_when_ready, Some(("a".into(), "fwd".into())));
+    }
+
+    #[test]
+    fn picked_message_keys() {
+        let mut app = opened();
+        plain(&mut app, KeyCode::Up);
+        plain(&mut app, KeyCode::Char('g'));
+        assert_eq!(app.picked(), Some(("a".into(), "1".into())));
+        press(&mut app, KeyCode::Char('G'), KeyModifiers::SHIFT);
+        assert_eq!(app.picked(), Some(("a".into(), "3".into())));
+        plain(&mut app, KeyCode::Char('k'));
+        press(&mut app, KeyCode::Char('r'), KeyModifiers::ALT);
+        assert_eq!(app.msg_menu.replies.get("a").map(String::as_str), Some("2"));
+        assert!(app.picked().is_none());
+    }
+
+    #[test]
+    fn ctrl_c_on_a_picked_message_does_not_quit() {
+        let mut app = opened();
+        let photo = json!({"text": "📷 Photo", "media": {"kind": "image", "mime": "image/jpeg"}});
+        app.msgs.get_mut("a").unwrap().push(msg("a", "p", 4, photo));
+        plain(&mut app, KeyCode::Up);
+        press(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL);
+        assert!(!app.quit);
+    }
+
+    #[test]
+    fn chat_letters_on_the_list() {
+        let mut app = opened();
+        plain(&mut app, KeyCode::Tab);
+        plain(&mut app, KeyCode::Delete);
+        assert!(app.chat_menu.popup.is_some());
+        assert!(app.chats.iter().any(|c| c.jid == "a"));
+        plain(&mut app, KeyCode::Delete);
+        assert!(app.chat_menu.popup.is_none());
+        assert!(!app.chats.iter().any(|c| c.jid == "a"));
+        assert_eq!(app.open, None);
+    }
+
+    #[test]
+    fn clear_asks_before() {
+        let mut app = opened();
+        plain(&mut app, KeyCode::Tab);
+        plain(&mut app, KeyCode::Char('c'));
+        assert_eq!(app.msgs["a"].len(), 3);
+        plain(&mut app, KeyCode::Enter);
+        assert!(app.msgs["a"].is_empty());
+    }
+
+    #[test]
+    fn alt_down_opens_the_next_unread() {
+        let mut app = app();
+        app.chats = vec![chat("a", 0), chat("b", 2), chat("c", 0), chat("d", 1)];
+        app.open_chat("a".into());
+        press(&mut app, KeyCode::Down, KeyModifiers::ALT);
+        assert_eq!(app.open.as_deref(), Some("b"));
+        press(&mut app, KeyCode::Down, KeyModifiers::ALT);
+        assert_eq!(app.open.as_deref(), Some("d"));
+        press(&mut app, KeyCode::Down, KeyModifiers::ALT);
+        assert_eq!(app.open.as_deref(), Some("b"));
+        press(&mut app, KeyCode::Up, KeyModifiers::ALT);
+        assert_eq!(app.open.as_deref(), Some("d"));
+    }
+
+    #[test]
+    fn ctrl_end_goes_to_the_newest() {
+        let mut app = opened();
+        app.scroll = 40;
+        press(&mut app, KeyCode::End, KeyModifiers::CONTROL);
+        assert_eq!(app.scroll, 0);
     }
 }
