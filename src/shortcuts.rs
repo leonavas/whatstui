@@ -96,7 +96,7 @@ fn sections(app: &App) -> Vec<Section> {
             vec![
                 ("↑ ↓ / k j", tr!("Move between messages", "Mover entre as mensagens")),
                 ("g / G", tr!("Oldest / newest loaded", "Mais antiga / mais nova carregada")),
-                ("Enter", tr!("Open the photo, video or place, play the audio", "Abrir a foto, o vídeo ou o local, tocar o áudio")),
+                ("Enter", tr!("Open the photo, video, document or place, play the audio", "Abrir a foto, o vídeo, o documento ou o local, tocar o áudio")),
                 ("Alt+R", tr!("Reply", "Responder")),
                 ("Ctrl+C", tr!("Copy", "Copiar")),
                 ("i", tr!("Message info (yours)", "Dados da mensagem (suas)")),

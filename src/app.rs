@@ -1138,6 +1138,21 @@ impl App {
         }
     }
 
+    /// A document opens in the system's app for its type, once it's downloaded.
+    pub(crate) fn open_document(&mut self, chat: &str, id: &str) {
+        if self.opening(chat, id) {
+            return;
+        }
+        match self.media_file(chat, id) {
+            Some(f) => crate::links::open(&f),
+            None => {
+                self.open_when_ready = Some((chat.to_string(), id.to_string()));
+                self.note(tr!("Downloading…", "Baixando…"));
+                self.cmd(json!({"c": "download", "chat": chat, "id": id}));
+            }
+        }
+    }
+
     /// A photo on screen is fetched by itself, as WhatsApp Web does; only
     /// what WhatsApp's servers still have, the phone isn't asked.
     pub(crate) fn want_photo(&mut self, chat: &str, id: &str) {

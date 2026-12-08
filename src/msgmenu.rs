@@ -634,6 +634,9 @@ impl App {
                 if let Some(a) = crate::app::audio_of(m).filter(|a| a.playable) {
                     return self.play(&chat, &id, a.secs, None);
                 }
+                if m.media.as_ref().is_some_and(|md| md.kind == "document") {
+                    return self.open_document(&chat, &id);
+                }
                 let md = m.media.as_ref().filter(|md| md.kind == "image" || md.kind == "video");
                 if let Some(md) = md {
                     let (video, gif) = (md.kind == "video", md.gif);
