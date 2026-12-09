@@ -16,26 +16,29 @@ import (
 
 // What a message deleted for everyone reads as.
 var (
-	revokedMine   = tr("🚫 You deleted this message", "🚫 Você apagou esta mensagem")
-	revokedOthers = tr("🚫 This message was deleted", "🚫 Mensagem apagada")
+	revokedMine   = tr("🚫 You deleted this message")
+	revokedOthers = tr("🚫 This message was deleted")
 )
 
-// isRevoked tells a deleted message by its text, in either language: the
+// isRevoked tells a deleted message by its text, in any language: the
 // database keeps what earlier runs wrote, in whichever one they ran in.
 func isRevoked(text string) bool {
-	switch text {
-	case "🚫 You deleted this message", "🚫 Você apagou esta mensagem", "🚫 This message was deleted", "🚫 Mensagem apagada":
-		return true
+	for _, key := range []string{"🚫 You deleted this message", "🚫 This message was deleted"} {
+		for _, v := range trAll(key) {
+			if text == v {
+				return true
+			}
+		}
 	}
 	return false
 }
 
 // What an edited message's text ends with.
-var editedMark = tr(" (edited)", " (editada)")
+var editedMark = tr(" (edited)")
 
-// trimEdited is the text without its edited mark, in either language.
+// trimEdited is the text without its edited mark, in any language.
 func trimEdited(text string) string {
-	for _, m := range []string{" (edited)", " (editada)"} {
+	for _, m := range trAll(" (edited)") {
 		if t, ok := strings.CutSuffix(text, m); ok {
 			return t
 		}
@@ -101,7 +104,7 @@ func (b *Bridge) deleteForMe(chat string, ids []string) {
 	}
 	if err := b.cli.SendAppState(b.ctx, appstate.PatchInfo{Type: appstate.WAPatchRegularHigh, Mutations: muts}); err != nil {
 		logf("delete for me %s: %v", chat, err)
-		emit(map[string]any{"t": "error", "text": tr("couldn't delete on other devices: ", "não apagou nos outros aparelhos: ") + err.Error()})
+		emit(map[string]any{"t": "error", "text": tr("couldn't delete on other devices: ") + err.Error()})
 	}
 }
 
@@ -120,7 +123,7 @@ func (b *Bridge) revoke(chat string, ids []string) {
 		if _, err := b.cli.SendMessage(b.ctx, jid, b.cli.BuildRevoke(jid, types.EmptyJID, id)); err != nil {
 			// The TUI already shows it gone: it comes back as it was.
 			b.emitMsg(chat, id)
-			emit(map[string]any{"t": "error", "text": tr("couldn't delete for everyone: ", "não apagou para todos: ") + err.Error()})
+			emit(map[string]any{"t": "error", "text": tr("couldn't delete for everyone: ") + err.Error()})
 			continue
 		}
 		b.db.Exec(`UPDATE messages SET text = ? WHERE chat = ? AND id = ?`, revokedMine, chat, id)
@@ -151,7 +154,7 @@ func (b *Bridge) edit(chat, id, text string) {
 	if _, err := b.cli.SendMessage(b.ctx, jid, edit); err != nil {
 		b.db.Exec(`UPDATE messages SET text = ? WHERE chat = ? AND id = ?`, old, chat, id)
 		b.emitMsg(chat, id)
-		emit(map[string]any{"t": "error", "text": tr("couldn't edit: ", "não editou: ") + err.Error()})
+		emit(map[string]any{"t": "error", "text": tr("couldn't edit: ") + err.Error()})
 	}
 }
 

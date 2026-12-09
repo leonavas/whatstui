@@ -291,7 +291,7 @@ impl App {
             return;
         }
         crate::msgmenu::copy(&text);
-        self.note(tr!("Copied", "Copiado"));
+        self.note(tr!("Copied"));
     }
 
     /// Ctrl+C with text selected: copied again, as written.
@@ -325,13 +325,13 @@ impl App {
             (text, picked.len())
         };
         if n == 0 {
-            return self.note(tr!("No text to copy", "Nenhum texto para copiar"));
+            return self.note(tr!("No text to copy"));
         }
         crate::msgmenu::copy(&text);
         self.msg_menu.end_select();
         self.note(match n {
-            1 => tr!("Message copied", "Mensagem copiada").to_string(),
-            _ => tr!(format!("{n} messages copied"), format!("{n} mensagens copiadas")),
+            1 => tr!("Message copied").to_string(),
+            _ => tr!("{n} messages copied", n = n),
         });
     }
 

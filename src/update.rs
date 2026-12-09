@@ -22,8 +22,8 @@ const EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
 
 /// In the interface's language (`i18n`); `whatstui update` speaks English,
 /// as the rest of the CLI.
-fn tr(en: &str, pt: &str) -> String {
-    tr!(en, pt).to_string()
+fn tr(key: &'static str) -> String {
+    crate::i18n::text(key).to_string()
 }
 
 /// Download links by file name.
@@ -155,32 +155,23 @@ fn manager() -> Option<(&'static str, String)> {
     let msg = match mode() {
         Mode::Own => return None,
         Mode::Off => (
-            tr!("Rebuild it", "Compile de novo"),
-            tr("development build: doesn't update itself, rebuild it", "build de desenvolvimento: não se atualiza, compile de novo"),
+            tr!("Rebuild it"),
+            tr("development build: doesn't update itself, rebuild it"),
         ),
         Mode::Managed if exe.starts_with(cargo_bin()) => (
-            tr!("Update via cargo", "Atualize via cargo"),
-            tr!(
-                format!("installed via cargo: run cargo install --locked --git {REPO}"),
-                format!("instalado via cargo: rode cargo install --locked --git {REPO}")
-            ),
+            tr!("Update via cargo"),
+            tr!("installed via cargo: run cargo install --locked --git {REPO}", REPO = REPO),
         ),
         Mode::Managed if s.starts_with("/nix/") => {
-            (tr!("Update through nix", "Atualize pelo nix"), tr("installed via nix: update through nix", "instalado via nix: atualize pelo nix"))
+            (tr!("Update through nix"), tr("installed via nix: update through nix"))
         }
         Mode::Managed if s.starts_with("/usr/") || s.starts_with("/opt/") => (
-            tr!("Update via package manager", "Atualize pelo gerenciador"),
-            tr(
-                "installed by the system: update through the package manager",
-                "instalado pelo sistema: atualize pelo gerenciador de pacotes",
-            ),
+            tr!("Update via package manager"),
+            tr("installed by the system: update through the package manager"),
         ),
         Mode::Managed => (
-            tr!("Download from GitHub", "Baixe do GitHub"),
-            tr!(
-                format!("{dir} isn't writable: download the new version at {REPO}/releases"),
-                format!("{dir} não é gravável: baixe a versão nova em {REPO}/releases")
-            ),
+            tr!("Download from GitHub"),
+            tr!("{dir} isn't writable: download the new version at {REPO}/releases", dir = dir, REPO = REPO),
         ),
     };
     Some(msg)
@@ -217,7 +208,7 @@ fn latest() -> Result<(String, Assets), String> {
         .call()
         .map_err(|e| e.to_string())?;
     let v: serde_json::Value = serde_json::from_reader(res.into_reader().take(4 << 20)).map_err(|e| e.to_string())?;
-    let tag = v["tag_name"].as_str().ok_or(tr("release without a tag", "release sem tag"))?.trim_start_matches('v').to_string();
+    let tag = v["tag_name"].as_str().ok_or(tr("release without a tag"))?.trim_start_matches('v').to_string();
     let assets = v["assets"].as_array().into_iter().flatten();
     let assets = assets
         .filter_map(|a| Some((a["name"].as_str()?.to_string(), a["browser_download_url"].as_str()?.to_string())))
@@ -259,15 +250,15 @@ fn archive(ver: &str) -> String {
 fn fetch(ver: &str, assets: &[(String, String)], log: &dyn Fn(&str), progress: &dyn Fn(u8)) -> Result<Package, String> {
     let name = archive(ver);
     let url = |n: &str| {
-        assets.iter().find(|(a, _)| a == n).map(|(_, u)| u.clone()).ok_or(tr(&format!("release without {n}"), &format!("release sem {n}")))
+        assets.iter().find(|(a, _)| a == n).map(|(_, u)| u.clone()).ok_or(tr!("release without {name}", name = n))
     };
     let (tar_url, sum_url) = (url(&name)?, url(&format!("{name}.sha256"))?);
-    log(&tr(&format!("downloading {name}…"), &format!("baixando {name}…")));
+    log(&tr!("downloading {name}…", name = name));
     let tar = download(&tar_url, progress)?;
     let sum = String::from_utf8_lossy(&download(&sum_url, &|_| {})?).split_whitespace().next().unwrap_or("").to_lowercase();
     let got: String = Sha256::digest(&tar).iter().map(|b| format!("{b:02x}")).collect();
     if got != sum {
-        return Err(tr(&format!("sha256 doesn't match ({got} ≠ {sum})"), &format!("sha256 não confere ({got} ≠ {sum})")));
+        return Err(tr!("sha256 doesn't match ({got} ≠ {sum})", got = got, sum = sum));
     }
     Ok(Package { name, tar })
 }
@@ -275,8 +266,8 @@ fn fetch(ver: &str, assets: &[(String, String)], log: &dyn Fn(&str), progress: &
 /// Swaps `whatstui` for the package's; the desktop entry and icons too,
 /// where install.sh put them.
 fn put(pkg: &Package) -> Result<(), String> {
-    let exe = exe().ok_or(tr("couldn't find the executable", "não achou o executável"))?;
-    let dir = exe.parent().ok_or(tr("executable without a folder", "executável sem pasta"))?;
+    let exe = exe().ok_or(tr("couldn't find the executable"))?;
+    let dir = exe.parent().ok_or(tr("executable without a folder"))?;
     let Package { name, tar } = pkg;
     // Unpacked next to the binary, so the rename below stays on one filesystem.
     let tmp = dir.join(format!(".{NAME}-update-{}", std::process::id()));
@@ -286,7 +277,7 @@ fn put(pkg: &Package) -> Result<(), String> {
         std::fs::write(tmp.join(name), tar).map_err(|e| e.to_string())?;
         let ok = std::process::Command::new("tar").arg("-xzf").arg(name).current_dir(&tmp).status();
         if !ok.is_ok_and(|s| s.success()) {
-            return Err(tr("tar didn't extract the package", "tar não extraiu o pacote"));
+            return Err(tr("tar didn't extract the package"));
         }
         // Replaced by a rename: the running one keeps its own copy.
         let new = PathBuf::from(format!("{}.new", exe.display()));
@@ -414,7 +405,7 @@ pub fn install_now(ver: String, pkg: Package) -> Note {
 
 /// `whatstui update`: checks now and installs, telling what it does.
 pub fn cli() -> i32 {
-    crate::i18n::set_pt(false);
+    crate::i18n::set_code(crate::i18n::DEFAULT);
     let path = exe().map(|p| p.display().to_string()).unwrap_or_default();
     if matches!(mode(), Mode::Off) {
         eprintln!("{path}: development build, doesn't update itself");
@@ -451,7 +442,7 @@ pub fn cli() -> i32 {
 /// Runs the new binary in this process's place, in the same terminal, with
 /// the same arguments. Returns only when that fails.
 pub fn restart() -> std::io::Error {
-    let Some(exe) = exe() else { return std::io::Error::other(tr("couldn't find the executable", "não achou o executável")) };
+    let Some(exe) = exe() else { return std::io::Error::other(tr("couldn't find the executable")) };
     let mut cmd = std::process::Command::new(exe);
     cmd.args(std::env::args_os().skip(1));
     std::os::unix::process::CommandExt::exec(&mut cmd)

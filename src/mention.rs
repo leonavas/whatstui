@@ -22,7 +22,7 @@ use unicode_width::UnicodeWidthStr;
 const ROWS: usize = 6;
 /// What "@all" reads as, in the box and in the chat.
 fn everyone() -> &'static str {
-    tr!("all", "todos")
+    tr!("all")
 }
 
 /// One row of the list: everyone, or a member.
@@ -207,7 +207,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     for (j, c) in list.iter().enumerate().skip(p.off).take(k) {
         let lit = if j == p.sel { Style::new().bg(crate::theme::selected()) } else { bg };
         let (name, sub) = match c {
-            Choice::All => (format!("@{}", everyone()), tr!("Mention everyone in the group", "Mencione todos os membros do grupo").to_string()),
+            Choice::All => (format!("@{}", everyone()), tr!("Mention everyone in the group").to_string()),
             Choice::One(m) => {
                 let sub = if m.name.starts_with('~') || m.name.is_empty() { phone(&m.jid) } else { String::new() };
                 (label(m), sub)

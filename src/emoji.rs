@@ -1,6 +1,7 @@
 //! The `:` autocomplete in the message box, like WhatsApp Web's: a row of
 //! emoji over the field, found by their English names and shortcodes (the
-//! `emojis` crate) and by their Portuguese ones (CLDR's, in emoji_pt.txt).
+//! `emojis` crate) and by the current language's names (CLDR's, in
+//! `emoji_<code>.txt`; English needs no file).
 
 use crate::app::{App, Focus};
 use crate::ui::{box_corners, draw_deco};
@@ -11,7 +12,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::Mutex;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
@@ -25,7 +26,11 @@ const FREQUENT: [&str; 40] = [
     "🙌", "✨", "💚", "💙", "😆", "🤗", "😴", "😡", "👀", "✅", "👌", "🤝", "😬", "🙄", "😳", "💯", "🎂", "🌹", "😋", "🤩",
 ];
 /// Words a prefix doesn't count in: ":co" isn't every "rosto com…".
-const STOP: [&str; 16] = ["a", "o", "e", "de", "do", "da", "dos", "das", "em", "com", "para", "of", "with", "the", "and", "in"];
+const STOP: [&str; 24] = [
+    "a", "o", "e", "de", "do", "da", "dos", "das", "em", "com", "para", "of", "with", "the", "and", "in",
+    // Spanish
+    "el", "la", "los", "las", "un", "una", "y", "del",
+];
 
 /// The popup's state; whether it shows follows from what's typed before the caret.
 #[derive(Default)]
@@ -100,24 +105,43 @@ impl Term {
     }
 }
 
+/// The current language's CLDR names, if it has a file: `emoji_<code>.txt`,
+/// "emoji<TAB>name | keyword | keyword", the name first. A new language
+/// means adding that file and its arm here.
+fn localized() -> HashMap<&'static str, &'static str> {
+    let body = match crate::i18n::current() {
+        "pt" | "pt-BR" => include_str!("emoji_pt.txt"),
+        "es" => include_str!("emoji_es.txt"),
+        _ => return HashMap::new(),
+    };
+    body.lines().filter_map(|l| l.split_once('\t')).collect()
+}
+
 fn index() -> &'static [Entry] {
-    static INDEX: OnceLock<Vec<Entry>> = OnceLock::new();
-    INDEX.get_or_init(|| {
-        // "emoji<TAB>name | keyword | keyword", the name first.
-        let pt: HashMap<&str, &str> = include_str!("emoji_pt.txt").lines().filter_map(|l| l.split_once('\t')).collect();
+    static INDEX: Mutex<Vec<(&'static str, &'static [Entry])>> = Mutex::new(Vec::new());
+    let code = crate::i18n::current();
+    let mut cache = INDEX.lock().unwrap();
+    if let Some((_, entries)) = cache.iter().find(|(c, _)| *c == code) {
+        return entries;
+    }
+    let names = localized();
+    let entries: &'static [Entry] = Box::leak(
         emojis::iter()
             .enumerate()
             .map(|(i, e)| {
                 let key = bare(e.as_str());
                 let mut terms: Vec<Term> = e.shortcodes().chain([e.name()]).map(|s| Term::new(s, true)).collect();
-                if let Some(words) = pt.get(key.as_str()) {
+                if let Some(words) = names.get(key.as_str()) {
                     terms.extend(words.split(" | ").enumerate().map(|(j, w)| Term::new(w, j == 0)));
                 }
                 let rank = FREQUENT.iter().position(|f| *f == key).unwrap_or(FREQUENT.len() + i);
                 Entry { emoji: e.as_str(), terms, rank }
             })
-            .collect()
-    })
+            .collect::<Vec<Entry>>()
+            .into_boxed_slice(),
+    );
+    cache.push((code, entries));
+    entries
 }
 
 /// Every emoji that matches `q`, as (emoji, the name it matched by), best

@@ -20,7 +20,7 @@ const FULL: u32 = 640;
 
 /// The top bar's keys.
 fn hints() -> [(&'static str, &'static str); 2] {
-    [("o", tr!("open outside", "abrir fora")), ("Esc", tr!("close", "fecha"))]
+    [("o", tr!("open outside")), ("Esc", tr!("close"))]
 }
 
 /// Where things were on the last draw, for the mouse.
@@ -37,9 +37,9 @@ impl App {
     pub(crate) fn open_photo(&mut self) {
         let Some(p) = self.profile.as_ref() else { return };
         match p.pic.clone() {
-            Some(path) if path.is_empty() => self.note(tr!("No profile photo", "Sem foto do perfil")),
+            Some(path) if path.is_empty() => self.note(tr!("No profile photo")),
             Some(path) if self.picker.is_none() => crate::links::open(&path),
-            None if self.picker.is_none() => self.note(tr!("Loading the photo…", "Carregando a foto…")),
+            None if self.picker.is_none() => self.note(tr!("Loading the photo…")),
             _ => {
                 if let Some(p) = self.profile.as_mut() {
                     p.big = Some(View::default());
@@ -68,7 +68,7 @@ impl App {
             return;
         }
         self.close_photo();
-        self.note(if error.is_empty() { tr!("No profile photo", "Sem foto do perfil") } else { error });
+        self.note(if error.is_empty() { tr!("No profile photo") } else { error });
     }
 
     /// `o`: outside the app instead.
@@ -77,7 +77,7 @@ impl App {
         self.close_photo();
         match path {
             Some(p) => crate::links::open(&p),
-            None => self.note(tr!("Loading the photo…", "Carregando a foto…")),
+            None => self.note(tr!("Loading the photo…")),
         }
     }
 

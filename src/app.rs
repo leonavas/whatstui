@@ -112,8 +112,8 @@ pub fn audio_of(m: &Msg) -> Option<Audio> {
         // click asks the phone for the rest. Its text can't tell a voice note
         // from a file: the headphone until it's known.
         None => {
-            // The helper words it in the language it ran in: either one.
-            let rest = m.text.strip_prefix("🎤 Áudio ").or_else(|| m.text.strip_prefix("🎤 Audio "))?;
+            // The helper words it in the language it ran in: any of them.
+            let rest = crate::i18n::strip("🎤 Audio", &m.text)?.strip_prefix(' ')?;
             let (mm, ss) = rest.split_once(':')?;
             Some(Audio { secs: mm.parse::<u32>().ok()? * 60 + ss.parse::<u32>().ok()?, ptt: false, playable: !m.unavailable })
         }
@@ -526,7 +526,7 @@ impl App {
             }
             v.extend(chats);
             if self.archived && v.len() == 1 {
-                v.push(Item::Info(tr!("No archived chats", "Nenhuma conversa arquivada").into()));
+                v.push(Item::Info(tr!("No archived chats").into()));
             }
             return v;
         }
@@ -536,24 +536,24 @@ impl App {
         }
         let chats: Vec<Item> = chats.collect();
         if !chats.is_empty() {
-            v.push(Item::Header(tr!("Chats", "Conversas").into()));
+            v.push(Item::Header(tr!("Chats").into()));
             v.extend(chats);
         }
         match found {
             Some(f) => {
                 if !f.contacts.is_empty() {
-                    v.push(Item::Header(tr!("Contacts", "Contatos").into()));
+                    v.push(Item::Header(tr!("Contacts").into()));
                     v.extend(f.contacts.iter().cloned().map(Item::Contact));
                 }
                 if !f.messages.is_empty() {
-                    v.push(Item::Header(tr!("Messages", "Mensagens").into()));
+                    v.push(Item::Header(tr!("Messages").into()));
                     v.extend(f.messages.iter().cloned().map(Item::Message));
                 }
                 if v.iter().all(|i| matches!(i, Item::Back)) {
-                    v.push(Item::Info(tr!("No chats, contacts or messages found", "Nenhuma conversa, contato ou mensagem encontrada").into()));
+                    v.push(Item::Info(tr!("No chats, contacts or messages found").into()));
                 }
             }
-            None => v.push(Item::Info(tr!("Searching…", "Pesquisando…").into())),
+            None => v.push(Item::Info(tr!("Searching…").into())),
         }
         v
     }
@@ -604,7 +604,7 @@ impl App {
                 self.names.insert(c.jid.clone(), c.name);
                 self.open_chat(c.jid);
             }
-            Item::Number(n) if !n.exists => return self.note(tr!("This number isn't on WhatsApp.", "Esse número não está no WhatsApp.")),
+            Item::Number(n) if !n.exists => return self.note(tr!("This number isn't on WhatsApp.")),
             Item::Number(n) => {
                 self.names.entry(n.jid.clone()).or_insert_with(|| format!("+{}", n.phone));
                 self.open_chat(n.jid);
@@ -666,7 +666,7 @@ impl App {
             .find(|&i| list[i].1 && Some(&list[i].0) != here.as_ref());
         match next {
             Some(i) => self.open_chat(list[i].0.clone()),
-            None => self.note(tr!("No unread chats", "Nenhuma conversa não lida")),
+            None => self.note(tr!("No unread chats")),
         }
     }
 
@@ -839,7 +839,7 @@ impl App {
                     self.start();
                 } else if !matches!(self.phase, Phase::Dead(_)) {
                     let log = crate::bridge::data_dir().join("bridge.log");
-                    self.phase = Phase::Dead(tr!(format!("The bridge stopped. Log at {}", log.display()), format!("O bridge parou. Log em {}", log.display())));
+                    self.phase = Phase::Dead(tr!("The bridge stopped. Log at {path}", path =  log.display()));
                 }
             }
             Event::Sync { progress } => {
@@ -1011,7 +1011,7 @@ impl App {
                 let group = m.chat.ends_with("@g.us");
                 self.chats.push(Chat {
                     jid: m.chat.clone(),
-                    name: if group { tr!("Group", "Grupo").into() } else { m.sender_name.clone() },
+                    name: if group { tr!("Group").into() } else { m.sender_name.clone() },
                     group,
                     last_ts: m.ts,
                     unread: u32::from(new && !seen),
@@ -1147,7 +1147,7 @@ impl App {
             Some(f) => crate::links::open(&f),
             None => {
                 self.open_when_ready = Some((chat.to_string(), id.to_string()));
-                self.note(tr!("Downloading…", "Baixando…"));
+                self.note(tr!("Downloading…"));
                 self.cmd(json!({"c": "download", "chat": chat, "id": id}));
             }
         }
@@ -1547,7 +1547,7 @@ impl App {
             return;
         }
         if self.phase != Phase::Ready {
-            return self.note(tr!("Still connecting; try again in a moment.", "Ainda conectando; tente de novo em instantes."));
+            return self.note(tr!("Still connecting; try again in a moment."));
         }
         let reply = self.take_reply(&chat);
         let text = self.mention_text(&chat, text);

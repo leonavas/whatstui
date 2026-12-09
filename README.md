@@ -11,8 +11,15 @@ The WhatsApp side is a small Go helper built on
 binary; the interface is Rust ([ratatui](https://ratatui.rs)).
 
 The interface is in English by default and can be switched to Brazilian
-Portuguese in **Settings** (account menu, Alt+S), stored as
-`language = pt-BR` in `~/.config/whatstui/config`.
+Portuguese or Spanish in **Settings** (account menu, Alt+S), stored as
+`language = pt-BR` or `language = es` in `~/.config/whatstui/config`.
+
+Every text lives in a dictionary, not in the code:
+`locales/ui/<code>.tsv` for the interface and `bridge/locales/<code>.tsv`
+for the WhatsApp helper. Adding a language is adding those two files (with
+their `# name:` line); the build finds them and the settings cycle through
+them. Emoji names are optional per language: `src/emoji_<code>.txt` (CLDR)
+plus its arm in `src/emoji.rs`; English falls back to the `emojis` crate.
 
 > **Unofficial.** whatstui is not affiliated with, endorsed by or
 > connected to WhatsApp or Meta. "WhatsApp" is a trademark of its owner, used

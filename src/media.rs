@@ -87,11 +87,11 @@ pub fn cells(md: &Media, (cw, ch): (u32, u32), room: usize) -> (usize, usize) {
 }
 
 /// The text under the picture: the caption, without the "🎥 Video" the
-/// chat list reads (in either language: the helper's, or a message stored
+/// chat list reads (in any language: the helper's, or a message stored
 /// before a switch).
 pub fn caption(m: &Msg) -> &str {
-    for label in ["🎥 Video", "📷 Photo", "🎥 Vídeo", "📷 Foto"] {
-        if let Some(rest) = m.text.strip_prefix(label) {
+    for key in ["🎥 Video", "📷 Photo"] {
+        if let Some(rest) = crate::i18n::strip(key, &m.text) {
             if rest.is_empty() || rest.starts_with(" · ") {
                 return rest.trim_start_matches(" · ");
             }

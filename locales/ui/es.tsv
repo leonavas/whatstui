@@ -1,0 +1,433 @@
+# name: Español
+# One text per line: key<TAB>translation.
+# The key is the English text, unless it is a short identifier.
+   Loading…	   Cargando…
+   Not delivered yet	   Aún no entregado
+   {EDIT}  Edit message	   {EDIT}  Editar mensaje
+  connecting to WhatsApp…	  conectando con WhatsApp…
+  No description	  Sin descripción
+  This is a business account.	  Esta es una cuenta de empresa.
+  {PIN} Open in Google Maps	  {PIN} Abrir en Google Maps
+  ↑↓ move · Enter selects · Alt+Enter sends · Esc closes	  ↑↓ mover · Intro selecciona · Alt+Intro envía · Esc cierra
+ (edited)	 (editado)
+ 1 unread message 	 1 mensaje no leído 
+ Esc closes	 Esc cierra
+ Group admin 	 Admin del grupo 
+ Keyboard shortcuts 	 Atajos de teclado 
+ Profile 	 Perfil 
+ Settings 	 Ajustes 
+ {arrows} ↑↓ scrolls · Esc closes	 {arrows} ↑↓ desplaza · Esc cierra
+ {n} unread messages 	 {n} mensajes no leídos 
+ ↑↓ move · Enter selects · Esc closes	 ↑↓ mover · Intro selecciona · Esc cierra
+--title=Video · {name}	--title=Vídeo · {name}
+1 hour	1 hora
+1 remaining	1 restante
+1 selected	1 seleccionado
+1 week	1 semana
+2 hours	2 horas
+24 hours today	24 horas hoy
+30 minutes	30 minutos
+8 hours	8 horas
+@all	@todos
+a	a
+About	Estado
+About changed	Estado cambiado
+About WhatsTUI	Acerca de WhatsTUI
+Account menu	Menú de la cuenta
+Activity	Actividades
+Add to Favorites	Añadir a Favoritos
+Add to or remove from Favorites	Añadir o quitar de Favoritos
+All	Todos
+all	todos
+All {total}	Todas {total}
+All, Unread, Favorites, Groups	Todos, No leídos, Favoritos, Grupos
+Always	Siempre
+Animals & nature	Animales y naturaleza
+Answered	Contestada
+Answered on another device	Contestada en otro dispositivo
+App	App
+Archive chat	Archivar chat
+Archive or unarchive	Archivar o desarchivar
+Archived	Archivados
+Attach	Adjuntar
+Audio	Audio
+Back to the list	Volver a la lista
+Back to the message box	Volver al cuadro de mensaje
+Bold	Negrita
+Business account	Cuenta de empresa
+By appointment only	Solo con cita
+Can't react to this message	No se puede reaccionar a este mensaje
+Can't reply to this message	No se puede responder a este mensaje
+Cancel	Cancelar
+Cancel the reply	Cancelar la respuesta
+Change about	Cambiar estado
+Change name	Cambiar nombre
+Change photo	Cambiar foto
+Change your about	Cambia tu estado
+Change your name	Cambia tu nombre
+Change your photo	Cambia tu foto
+Chat	Chat
+Chat menu	Menú del chat
+Chats	Chats
+Check for updates	Buscar actualizaciones
+Check for updates automatically	Buscar actualizaciones automáticamente
+Checking for updates…	Buscando actualizaciones…
+Clear chat	Limpiar chat
+Clear the chat	Limpiar el chat
+Clear the search	Limpiar la búsqueda
+Clear? Enter confirms	¿Limpiar? Intro confirma
+click here for contact info	haz clic para ver la información del contacto
+click here for group info	haz clic para ver la información del grupo
+Click to remove	Haz clic para quitar
+Close	Cerrar
+close	cierra
+Close the chat	Cerrar el chat
+Close the info	Cerrar la información
+Closed	Cerrada
+Closed now	Cerrada ahora
+Code	Código
+connected	conectado
+connecting…	conectando…
+Contact info	Información del contacto
+Contact or group info	Información del contacto o grupo
+Contact or group photo	Foto del contacto o grupo
+Contacts	Contactos
+Copied	Copiado
+Copy	Copiar
+Copy the selected, or the highlighted text	Copiar los seleccionados o el texto resaltado
+couldn't change {whose}: {error}	no se pudo cambiar {whose}: {error}
+couldn't check for updates: {e}	no se pudieron buscar actualizaciones: {e}
+couldn't download the update: {e}	no se pudo descargar la actualización: {e}
+couldn't find the executable	no se encontró el ejecutable
+Couldn't load: {error}	No se pudo cargar: {error}
+couldn't play the video: {e}	no se pudo reproducir el vídeo: {e}
+couldn't play: {e}	no se pudo reproducir: {e}
+couldn't protect {path}: {e}	no se pudo proteger {path}: {e}
+couldn't read the image: {e}	no se pudo leer la imagen: {e}
+couldn't save the pause: {e}	no se pudo guardar la pausa: {e}
+couldn't save the setting: {e}	no se pudo guardar el ajuste: {e}
+couldn't save: {e}	no se pudo guardar: {e}
+couldn't set up the bridge: {e}	no se pudo preparar el bridge: {e}
+couldn't start the bridge: {e}	no se pudo iniciar el bridge: {e}
+couldn't update: {e}	no se pudo actualizar: {e}
+Created	Creado
+date.datetime	%d/%m/%Y a las %H:%M
+filename.datetime	%Y-%m-%d a las %H.%M.%S
+date.month_day	%d/%m
+Declined	Rechazada
+Delete	Eliminar
+Delete chat	Eliminar chat
+Delete for everyone	Eliminar para todos
+Delete for me	Eliminar para mí
+Delete message?	¿Eliminar el mensaje?
+Delete the chat	Eliminar el chat
+Delete the message	Eliminar el mensaje
+Delete the previous word	Borrar la palabra anterior
+Delete the selected, when deleting	Eliminar los seleccionados, al eliminar
+Delete {n} messages?	¿Eliminar {n} mensajes?
+Delete? Enter confirms	¿Eliminar? Intro confirma
+Delivered	Entregado
+Delivered to	Entregado a
+Description	Descripción
+development build: doesn't update itself, rebuild it	compilación de desarrollo: no se actualiza sola, vuelve a compilar
+development build: updates are off	compilación de desarrollo: actualizaciones desactivadas
+Device logged out. Generating a new QR…	Dispositivo desconectado. Generando un QR nuevo…
+Document	Documento
+download	descargar
+Download and show in folder	Descargar y mostrar en la carpeta
+Download from GitHub	Descargar de GitHub
+Download to the Downloads folder	Descargar a la carpeta Descargas
+Download update (v{ver})	Descargar actualización (v{ver})
+downloading WhatsTUI {ver}…	descargando WhatsTUI {ver}…
+downloading {name}…	descargando {name}…
+downloading {p}%	descargando {p}%
+Downloading…	Descargando…
+downloading…	descargando…
+Downloading… {p}%	Descargando… {p}%
+Draft: 	Borrador: 
+Edit	Editar
+Edit (yours, for 15 minutes)	Editar (tuyos, durante 15 minutos)
+Emoji by name	Emoji por nombre
+Emoji panel	Panel de emojis
+Enter opens the link · Esc closes	Intro abre el enlace · Esc cierra
+Enter saves · Esc cancels	Intro guarda · Esc cancela
+Enter sends the message	Intro envía el mensaje
+executable without a folder	ejecutable sin carpeta
+favorite	favorito
+Favorites	Favoritos
+Flags	Banderas
+Food & drink	Comida y bebida
+Formatting	Formato
+Forward	Reenviar
+Forward (or delete) the selected	Reenviar (o eliminar) los seleccionados
+Forward messages to	Reenviar mensajes a
+Forward to the selected	Reenviar a los seleccionados
+Forwarded	Reenviado
+Forwarded many times	Reenviado muchas veces
+Friday	viernes
+From the list to the message	De la lista al mensaje
+GIF · Space or click plays	GIF · Espacio o clic reproduce
+Group	Grupo
+Group info	Información del grupo
+Group video call	Videollamada grupal
+Group voice call	Llamada de voz grupal
+Group · {n} {kind}	Grupo · {n} {kind}
+Groups	Grupos
+Image	Imagen
+image	imagen
+Info only for your own sent messages	Información solo de tus mensajes enviados
+Install and restart (v{ver})	Instalar y reiniciar (v{ver})
+Install mpv to play audio	Instala mpv para reproducir audio
+installed by the system: update through the package manager	instalado por el sistema: actualiza con el gestor de paquetes
+installed via cargo: run cargo install --locked --git {REPO}	instalado con cargo: ejecuta cargo install --locked --git {REPO}
+installed via nix: update through nix	instalado con nix: actualiza con nix
+installing WhatsTUI {ver}…	instalando WhatsTUI {ver}…
+Installing…	Instalando…
+installing…	instalando…
+Interface language	Idioma de la interfaz
+Invalid QR	QR no válido
+Italic	Cursiva
+Keyboard shortcuts	Atajos de teclado
+Language	Idioma
+Language changed. WhatsApp's texts (calls, previews) switch fully after a restart.	Idioma cambiado. Los textos del lado de WhatsApp (llamadas, vistas previas) cambian del todo tras reiniciar.
+Leave archived	Salir de archivados
+Leave selection	Salir de la selección
+Loading the photo…	Cargando la foto…
+Loading…	Cargando…
+loading…	cargando…
+Log out	Cerrar sesión
+Log out? Enter confirms	¿Cerrar sesión? Intro confirma
+Logged out on the phone. Generating a new QR…	Sesión cerrada en el teléfono. Generando un QR nuevo…
+Logging out…	Cerrando sesión…
+Make the terminal bigger to show the QR (needs {total}×{rows}).	Haz la terminal más grande para mostrar el QR (necesita {total}×{rows}).
+Mark as read	Marcar como leído
+Mark as read or unread	Marcar como leído o no leído
+Mark as unread	Marcar como no leído
+member	miembro
+members	miembros
+Mention everyone in the group	Mencionar a todos en el grupo
+Message	Mensaje
+Message copied	Mensaje copiado
+Message info	Información del mensaje
+Message info (yours)	Información del mensaje (tuyos)
+Message menu	Menú del mensaje
+Message yourself	Mensajes a ti mismo
+Messages	Mensajes
+Missed	Perdida
+Monday	lunes
+Monospace	Monoespaciado
+Move a word	Mover una palabra
+Move between messages	Moverse entre mensajes
+Move through the list	Moverse por la lista
+Move, choose and close in menus	Moverse, elegir y cerrar en los menús
+mpv didn't open the audio	mpv no abrió el audio
+Mute notifications	Silenciar notificaciones
+Mute or unmute	Silenciar o reactivar
+Name	Nombre
+Name changed	Nombre cambiado
+Navigation	Navegación
+New line	Nueva línea
+Next / previous chat	Chat siguiente / anterior
+Next / previous unread chat	Chat no leído siguiente / anterior
+No answer	Sin respuesta
+No archived chats	No hay chats archivados
+No chats found	No se encontraron chats
+No chats yet	Aún no hay chats
+No chats, contacts or messages found	No se encontraron chats, contactos ni mensajes
+No emoji found	No se encontró ningún emoji
+No file chooser: install zenity, or paste with Ctrl+V.	Sin selector de archivos: instala zenity o pega con Ctrl+V.
+No profile photo	Sin foto de perfil
+No text to copy	No hay texto para copiar
+No unread chats	No hay chats no leídos
+Nothing found	No se encontró nada
+Nothing to paste.	No hay nada que pegar.
+Notifications	Notificaciones
+number.decimal_separator	,
+Objects	Objetos
+Official WhatsApp account	Cuenta oficial de WhatsApp
+Oldest / newest loaded	Más antiguo / más reciente cargado
+Ongoing	En curso
+Only your own messages can be edited	Solo puedes editar tus propios mensajes
+Open 24 hours	Abierta 24 horas
+Open in Maps	Abrir en Maps
+Open now	Abierta ahora
+open outside	abrir fuera
+Open outside the app	Abrir fuera de la app
+Open the chat	Abrir el chat
+Open the last video	Abrir el último vídeo
+Open the photo, video, document or place, play the audio	Abrir la foto, el vídeo, el documento o el lugar, reproducir el audio
+open.call	Abierta
+open.menu	Abrir
+opens {when}at {time}	abre {when}a las {time}
+p	p
+Paste image or files	Pegar imagen o archivos
+pasted image: unreadable	imagen pegada: ilegible
+pasted image: {e}	imagen pegada: {e}
+Pasting needs {cmd}: install {package}.	Pegar necesita {cmd}: instala {package}.
+Pause notifications for…	Pausar notificaciones durante…
+Photo	Foto
+Photos & videos	Fotos y vídeos
+Photos and videos	Fotos y vídeos
+Pick a chat on the left	Elige un chat a la izquierda
+Pick a message, from an empty box	Elegir un mensaje, con el cuadro vacío
+Picked message	Mensaje elegido
+Pin chat	Fijar chat
+Pin or unpin	Fijar o desfijar
+Play or pause the last audio	Reproducir o pausar el último audio
+Play or stop the video	Reproducir o detener el vídeo
+Play videos in the app	Reproducir vídeos en la app
+Played	Reproducido
+Played by	Reproducido por
+Profile	Perfil
+Profile photo	Foto de perfil
+Profile photo changed	Foto de perfil cambiada
+Profile photo removed	Foto de perfil eliminada
+profile photo: {e}	foto de perfil: {e}
+q quits	q sale
+Quit	Salir
+Quote	Cita
+r restarts · q quits	r reinicia · q sale
+React	Reaccionar
+reaction	reacción
+reactions	reacciones
+Read	Leído
+Read by	Leído por
+Read more	Leer más
+Read receipts	Confirmaciones de lectura
+Rebuild it	Vuelve a compilarlo
+Recent	Recientes
+Recent chats	Chats recientes
+release without a tag	versión sin etiqueta
+release without {name}	versión sin {name}
+Remove from Favorites	Quitar de Favoritos
+Remove photo	Quitar foto
+Remove photo? Enter confirms	¿Quitar foto? Intro confirma
+Remove the last attachment, from an empty box	Quitar el último adjunto, con el cuadro vacío
+Remove your photo	Quitar tu foto
+Reply	Responder
+Reply to the last one; again, to the one before	Responder al último; otra vez, al anterior
+Restart into the installed version	Reiniciar en la versión instalada
+Restart to update	Reinicia para actualizar
+Results	Resultados
+Resume notifications	Reanudar notificaciones
+Saturday	sábado
+Saved to {path}	Guardado en {path}
+Scan with WhatsApp on your phone	Escanea con WhatsApp en tu teléfono
+Scroll the chat	Desplazarse por el chat
+Search chats and messages	Buscar chats y mensajes
+Search emoji	Buscar emoji
+Search name or number	Buscar nombre o número
+Search or start a new chat	Busca o inicia un chat nuevo
+Searching…	Buscando…
+second	segundo
+seconds	segundos
+Select and forward	Seleccionar y reenviar
+Select messages	Seleccionar mensajes
+Select or deselect the message	Seleccionar o deseleccionar el mensaje
+Select the chat, when forwarding	Seleccionar el chat, al reenviar
+Send	Enviar
+Settings	Ajustes
+Settings › Linked devices › Link a device	Ajustes › Dispositivos vinculados › Vincular un dispositivo
+sha256 doesn't match ({got} ≠ {sum})	sha256 no coincide ({got} ≠ {sum})
+show in folder	mostrar en la carpeta
+Show pictures in the list	Mostrar fotos en la lista
+Show the tray icon	Mostrar el icono de la bandeja
+Sidebar	Barra lateral
+Smileys & people	Emoticonos y personas
+Space	Espacio
+Space / Enter	Espacio / Intro
+Space or click plays	Espacio o clic reproduce
+Space stops · Esc closes	Espacio detiene · Esc cierra
+Start / end of the message	Inicio / final del mensaje
+Start a chat	Iniciar un chat
+Sticker	Sticker
+Sticker to or from favorites	Pegatina a o desde favoritos
+Still connecting; try again in a moment.	Aún conectando; inténtalo de nuevo en un momento.
+Strikethrough	Tachado
+Sunday	domingo
+Symbols	Símbolos
+syncing {p}%	sincronizando {p}%
+System tray	Bandeja del sistema
+tar didn't extract the package	tar no extrajo el paquete
+The bridge stopped. Log at {path}	El bridge se detuvo. Registro en {path}
+The original message isn't loaded	El mensaje original no está cargado
+This message can no longer be edited	Este mensaje ya no se puede editar
+This message can't be forwarded	Este mensaje no se puede reenviar
+This message has no text to copy	Este mensaje no tiene texto para copiar
+This number isn't on WhatsApp	Este número no está en WhatsApp
+This number isn't on WhatsApp.	Este número no está en WhatsApp.
+Thursday	jueves
+To the list	A la lista
+To the newest message	Al mensaje más reciente
+Today	Hoy
+tomorrow 	mañana 
+Top / bottom of the list	Inicio / final de la lista
+Travel & places	Viajes y lugares
+Tuesday	martes
+Type a message	Escribe un mensaje
+Type a message (Tab)	Escribe un mensaje (Tab)
+typing…	escribiendo…
+Unarchive chat	Desarchivar chat
+unavailable	no disponible
+unfavorite	quitar de favoritos
+Unmute notifications	Reactivar notificaciones
+Unpin chat	Desfijar chat
+Unread	No leídos
+Unread {unread}	No leídos {unread}
+Until next week	Hasta la próxima semana
+Until tomorrow	Hasta mañana
+until tomorrow, {hhmm}	hasta mañana, {hhmm}
+until {date}, {hhmm}	hasta el {date}, {hhmm}
+until {hhmm}	hasta las {hhmm}
+until {time}	hasta las {time}
+Update through nix	Actualiza con nix
+Update via cargo	Actualiza con cargo
+Update via package manager	Actualiza con el gestor de paquetes
+Updates	Actualizaciones
+version {version}	versión {version}
+Video	Vídeo
+Video call	Videollamada
+Voice call	Llamada de voz
+Wednesday	miércoles
+WhatsTUI is up to date ({version})	WhatsTUI está actualizado ({version})
+WhatsTUI {ver} available · download it from the account menu (Alt+S)	WhatsTUI {ver} disponible · descárgala desde el menú de la cuenta (Alt+S)
+WhatsTUI {ver} available · {how}	WhatsTUI {ver} disponible · {how}
+WhatsTUI {ver} downloaded · install it from the account menu (Alt+S)	WhatsTUI {ver} descargada · instálala desde el menú de la cuenta (Alt+S)
+WhatsTUI · 1 unread chat	WhatsTUI · 1 chat no leído
+WhatsTUI · {n} unread chats	WhatsTUI · {n} chats no leídos
+whatstui: couldn't protect the account data: {e}	whatstui: no se pudieron proteger los datos de la cuenta: {e}
+whatstui: couldn't restart: {e}	whatstui: no se pudo reiniciar: {e}
+Yesterday	Ayer
+You	Tú
+You can only pin up to 3 chats	Solo puedes fijar hasta 3 chats
+your about	tu estado
+Your about can't be empty.	Tu estado no puede estar vacío.
+your name	tu nombre
+Your name can't be empty.	Tu nombre no puede estar vacío.
+your photo	tu foto
+{cmd} didn't respond	{cmd} no respondió
+{cmd}: no output	{cmd}: sin salida
+{date} at {time}	{date} a las {time}
+{dir} isn't writable: download the new version at {REPO}/releases	{dir} no tiene permiso de escritura: descarga la versión nueva en {REPO}/releases
+{n} items selected	{n} elementos seleccionados
+{n} messages copied	{n} mensajes copiados
+{n} remaining	{n} restantes
+{n} selected	{n} seleccionados
+{n} {kind}	{n} {kind}
+{PAUSED} Paused {time}	{PAUSED} Pausadas {time}
+{PAUSED} paused {time}	{PAUSED} pausado {time}
+{phone} (you)	{phone} (tú)
+{spinner} saving…	{spinner} guardando…
+{who} is typing…	{who} está escribiendo…
+↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back	↑↓ mover · Intro abre · E edita · R reacciona · F reenvía · Del elimina · m menú · Esc atrás
+↑↓ move · Enter opens · / search · ? shortcuts	↑↓ mover · Intro abre · / buscar · ? atajos
+↑↓ move · Enter selects · Esc closes	↑↓ mover · Intro selecciona · Esc cierra
+↻ install	↻ instalar
+↻ restart	↻ reiniciar
+🎤 Audio	🎤 Audio
+🎥 Video	🎥 Vídeo
+💟 Sticker	💟 Sticker
+📍 Live location	📍 Ubicación en tiempo real
+📍 Location	📍 Ubicación
+📷 Photo	📷 Foto
+🚫 You deleted this message	🚫 Has eliminado este mensaje
