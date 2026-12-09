@@ -93,7 +93,7 @@ impl App {
             return self.note(why);
         }
         if self.phase != Phase::Ready {
-            return self.note(tr!("Still connecting; try again in a moment.", "Ainda conectando; tente de novo em instantes."));
+            return self.note(tr!("Still connecting; try again in a moment."));
         }
         let mine = self
             .msgs
@@ -133,7 +133,7 @@ impl App {
                 self.flash = Some((t.clone(), std::time::Instant::now()));
                 self.jump = Some(t);
             }
-            None => self.note(tr!("The original message isn't loaded", "A mensagem original não está carregada")),
+            None => self.note(tr!("The original message isn't loaded")),
         }
     }
 
@@ -500,8 +500,8 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
     let meta = Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill());
     let mut lines = vec![blank(edge)];
     let word = match total {
-        1 => tr!("reaction", "reação"),
-        _ => tr!("reactions", "reações"),
+        1 => tr!("reaction"),
+        _ => tr!("reactions"),
     };
     let mut head = vec![Span::styled(format!("  {total} {word}"), meta)];
     fill(&mut head);
@@ -511,7 +511,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
     // The tabs, the one shown on a pill.
     let mut labels: Vec<String> = Vec::new();
     if reactions.len() > 1 {
-        labels.push(tr!(format!("All {total}"), format!("Todas {total}")));
+        labels.push(tr!("All {total}", total = total));
     }
     labels.extend(reactions.iter().map(|r| format!("{} {}", r.emoji, r.count)));
     let mut spans = vec![Span::styled(" ", bg)];
@@ -552,7 +552,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
             let used: usize = spans.iter().map(|s| s.content.width()).sum();
             spans.push(Span::styled(" ".repeat(iw.saturating_sub(used)), bg));
         };
-        let name = if p.mine { tr!("You", "Você").to_string() } else { display_name(&p.name, &p.jid) };
+        let name = if p.mine { tr!("You").to_string() } else { display_name(&p.name, &p.jid) };
         let room = iw.saturating_sub(lead + p.emoji.width() + 4);
         let name = truncate(&name, room);
         let gap = iw.saturating_sub(lead + name.width() + p.emoji.width() + 3);
@@ -570,7 +570,7 @@ pub fn draw_who(f: &mut Frame, app: &mut App) {
             Span::styled("   ", bg),
         ]));
         if p.mine {
-            let mut under = vec![Span::styled(" ".repeat(lead), bg), Span::styled(tr!("Click to remove", "Clique para remover"), meta)];
+            let mut under = vec![Span::styled(" ".repeat(lead), bg), Span::styled(tr!("Click to remove"), meta)];
             fill(&mut under);
             lines.push(Line::from(under));
         }

@@ -480,7 +480,7 @@ fn program() -> Result<PathBuf, String> {
         std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
         std::fs::rename(&tmp, &path)
     };
-    write().map_err(|e| tr!(format!("couldn't set up the bridge: {e}"), format!("não preparou o bridge: {e}")))?;
+    write().map_err(|e| tr!("couldn't set up the bridge: {e}", e = e))?;
     Ok(path)
 }
 
@@ -492,7 +492,7 @@ pub struct Bridge {
 impl Bridge {
     pub fn spawn(tx: Sender<Ev>, generation: u64) -> Result<Bridge, String> {
         let data = data_dir();
-        crate::privacy::prepare_dir(&data).map_err(|e| tr!(format!("couldn't protect {}: {e}", data.display()), format!("não protegeu {}: {e}", data.display())))?;
+        crate::privacy::prepare_dir(&data).map_err(|e| tr!("couldn't protect {path}: {e}", path =  data.display(), e = e))?;
         // The last run's log kept beside, for what happened before a restart.
         let _ = std::fs::rename(data.join("bridge.log"), data.join("bridge.log.1"));
         let log = crate::privacy::create_file(&data.join("bridge.log")).map_err(|e| e.to_string())?;
@@ -503,7 +503,7 @@ impl Bridge {
             .stdout(Stdio::piped())
             .stderr(log)
             .spawn()
-            .map_err(|e| tr!(format!("couldn't start the bridge: {e}"), format!("não iniciou o bridge: {e}")))?;
+            .map_err(|e| tr!("couldn't start the bridge: {e}", e = e))?;
         let stdout = child.stdout.take().expect("piped stdout");
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines().map_while(Result::ok) {

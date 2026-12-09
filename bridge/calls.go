@@ -66,22 +66,22 @@ func (b *Bridge) mine(j types.JID) bool {
 // callText is how a call reads in the chat list, a notification or a
 // search: what it was, missed when it's someone's nobody took.
 func callText(c Call, fromMe bool) string {
-	icon, what := "📞", tr("Voice call", "Ligação de voz")
+	icon, what := "📞", tr("Voice call")
 	if c.Video {
-		icon, what = "📹", tr("Video call", "Chamada de vídeo")
+		icon, what = "📹", tr("Video call")
 	}
 	if c.Group {
 		if c.Video {
-			what = tr("Group video call", "Chamada de vídeo em grupo")
+			what = tr("Group video call")
 		} else {
-			what = tr("Group voice call", "Ligação de voz em grupo")
+			what = tr("Group voice call")
 		}
 	}
 	if c.Outcome == "missed" && !fromMe {
 		if c.Video {
-			return icon + tr(" Missed video call", " Chamada de vídeo perdida")
+			return icon + tr(" Missed video call")
 		}
-		return icon + tr(" Missed voice call", " Ligação de voz perdida")
+		return icon + tr(" Missed voice call")
 	}
 	return icon + " " + what
 }

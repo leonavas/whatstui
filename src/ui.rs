@@ -544,14 +544,14 @@ pub fn draw(f: &mut Frame, app: &mut App) {
             let code = code.clone();
             qr_view(f, app, &code, area)
         }
-        Phase::LoggedOut if app.account.signing_out => center(f, area, vec![Line::from(tr!("Device logged out. Generating a new QR…", "Aparelho desconectado. Gerando um QR novo…"))]),
-        Phase::LoggedOut => center(f, area, vec![Line::from(tr!("Logged out on the phone. Generating a new QR…", "Sessão encerrada no celular. Gerando um QR novo…"))]),
+        Phase::LoggedOut if app.account.signing_out => center(f, area, vec![Line::from(tr!("Device logged out. Generating a new QR…"))]),
+        Phase::LoggedOut => center(f, area, vec![Line::from(tr!("Logged out on the phone. Generating a new QR…"))]),
         Phase::Dead(why) => center(
             f,
             area,
-            vec![Line::from(why.clone()).style(Style::new().fg(crate::theme::red())), Line::default(), Line::from(tr!("r restarts · q quits", "r reinicia · q sai")).style(dim())],
+            vec![Line::from(why.clone()).style(Style::new().fg(crate::theme::red())), Line::default(), Line::from(tr!("r restarts · q quits")).style(dim())],
         ),
-        _ => center(f, area, vec![Line::from(vec![Span::styled("WhatsTUI", Style::new().fg(green()).bold()), Span::raw(tr!("  connecting to WhatsApp…", "  conectando ao WhatsApp…"))])]),
+        _ => center(f, area, vec![Line::from(vec![Span::styled("WhatsTUI", Style::new().fg(green()).bold()), Span::raw(tr!("  connecting to WhatsApp…"))])]),
     }
 }
 
@@ -607,7 +607,7 @@ fn center(f: &mut Frame, area: Rect, lines: Vec<Line>) {
 
 fn qr_view(f: &mut Frame, app: &mut App, code: &str, area: Rect) {
     let Ok(qr) = qrcode::QrCode::new(code.as_bytes()) else {
-        return center(f, area, vec![Line::from(tr!("Invalid QR", "QR inválido"))]);
+        return center(f, area, vec![Line::from(tr!("Invalid QR"))]);
     };
     const QUIET: usize = 2;
     let w = qr.width();
@@ -617,24 +617,21 @@ fn qr_view(f: &mut Frame, app: &mut App, code: &str, area: Rect) {
         x >= QUIET && y >= QUIET && x < w + QUIET && y < w + QUIET && colors[(y - QUIET) * w + (x - QUIET)] == qrcode::Color::Dark
     };
     let text = [
-        Line::from(tr!("Scan with WhatsApp on your phone", "Escaneie com o WhatsApp do celular")).bold(),
-        Line::from(tr!("Settings › Linked devices › Link a device", "Configurações › Aparelhos conectados › Conectar um aparelho")).style(dim()),
-        Line::from(tr!("q quits", "q sai")).style(dim()),
+        Line::from(tr!("Scan with WhatsApp on your phone")).bold(),
+        Line::from(tr!("Settings › Linked devices › Link a device")).style(dim()),
+        Line::from(tr!("q quits")).style(dim()),
     ];
     if qr_picture(f, app, code, total, &dark, area, &text) {
         return;
     }
     let rows = total.div_ceil(2);
     let text = [
-        Line::from(tr!("Scan with WhatsApp on your phone", "Escaneie com o WhatsApp do celular")).bold(),
-        Line::from(tr!("Settings › Linked devices › Link a device", "Configurações › Aparelhos conectados › Conectar um aparelho")).style(dim()),
-        Line::from(tr!("q quits", "q sai")).style(dim()),
+        Line::from(tr!("Scan with WhatsApp on your phone")).bold(),
+        Line::from(tr!("Settings › Linked devices › Link a device")).style(dim()),
+        Line::from(tr!("q quits")).style(dim()),
     ];
     if (area.width as usize) < total || (area.height as usize) < rows + text.len() + 1 {
-        return center(f, area, vec![Line::from(tr!(
-            format!("Make the terminal bigger to show the QR (needs {total}×{}).", rows + 4),
-            format!("Aumente o terminal para mostrar o QR (precisa de {total}×{}).", rows + 4)
-        ))]);
+        return center(f, area, vec![Line::from(tr!("Make the terminal bigger to show the QR (needs {total}×{rows}).", rows =  rows + 4, total = total))]);
     }
     // Two modules per cell, in the terminal's own colors: its text's for the
     // light ones, its background for the dark.
@@ -818,7 +815,7 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
     let inside = (field_w + 2).saturating_sub(2 * cap);
     let searching = app.focus == Focus::Search;
     let (text, fg) = if app.search.is_empty() && !searching {
-        (tr!("Search or start a new chat", "Pesquisar ou começar uma nova conversa").to_string(), crate::theme::meta_in())
+        (tr!("Search or start a new chat").to_string(), crate::theme::meta_in())
     } else {
         (app.search.clone(), crate::theme::text())
     };
@@ -835,10 +832,10 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
     // The chips: All, Unread, Favorites, Groups. Unread counts the list shown.
     let unread = app.chats.iter().filter(|c| c.unread > 0 && c.archived == app.archived).count();
     let chips = [
-        (Filter::All, tr!("All", "Tudo").to_string()),
-        (Filter::Unread, if unread > 0 { tr!(format!("Unread {unread}"), format!("Não lidas {unread}")) } else { tr!("Unread", "Não lidas").into() }),
-        (Filter::Favorites, tr!("Favorites", "Favoritas").into()),
-        (Filter::Groups, tr!("Groups", "Grupos").into()),
+        (Filter::All, tr!("All").to_string()),
+        (Filter::Unread, if unread > 0 { tr!("Unread {unread}", unread = unread) } else { tr!("Unread").into() }),
+        (Filter::Favorites, tr!("Favorites").into()),
+        (Filter::Groups, tr!("Groups").into()),
     ];
     let mut chip_spans = vec![Span::raw(" ")];
     let mut x = area.x + 1;
@@ -882,7 +879,7 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
     let cells = avatar_cells(app).filter(|_| app.settings.on(crate::config::PHOTOS));
     let items = app.items();
     if items.is_empty() {
-        let msg = if app.filter == Filter::All && !app.archived { tr!("No chats yet", "Nenhuma conversa ainda") } else { tr!("Nothing found", "Nada encontrado") };
+        let msg = if app.filter == Filter::All && !app.archived { tr!("No chats yet") } else { tr!("Nothing found") };
         f.render_widget(Paragraph::new(format!(" {msg}")).style(Style::new().fg(crate::theme::meta_in())), list);
         return;
     }
@@ -935,9 +932,9 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
                 // How many archived chats wait, green while any does.
                 let n = app.chats.iter().filter(|c| c.archived && c.unread > 0).count();
                 let count = Span::styled(n.to_string(), Style::new().fg(if n > 0 { green() } else { crate::theme::meta_in() }));
-                lines.push(lead_row(crate::chatmenu::ARCHIVE, Span::styled(tr!("Archived", "Arquivadas"), Style::new().fg(crate::theme::text())), Some(count), width, avatar_w, on));
+                lines.push(lead_row(crate::chatmenu::ARCHIVE, Span::styled(tr!("Archived"), Style::new().fg(crate::theme::text())), Some(count), width, avatar_w, on));
             }
-            Item::Back => lines.push(lead_row("←", Span::styled(tr!("Archived", "Arquivadas"), Style::new().fg(crate::theme::text()).bold()), None, width, avatar_w, on)),
+            Item::Back => lines.push(lead_row("←", Span::styled(tr!("Archived"), Style::new().fg(crate::theme::text()).bold()), None, width, avatar_w, on)),
             Item::Chat(c) => {
                 lines.extend(chat_item(c, width, avatar_w, on, app.typing.contains_key(&c.jid), app.draft_line(&c.jid)));
                 pictures.push((y, c.jid.clone(), c.group));
@@ -953,9 +950,9 @@ fn sidebar(f: &mut Frame, app: &mut App, area: Rect) {
             }
             Item::Number(n) => {
                 let (sub, style) = if n.exists {
-                    (tr!("Start a chat", "Começar uma conversa"), Style::new().fg(green()))
+                    (tr!("Start a chat"), Style::new().fg(green()))
                 } else {
-                    (tr!("This number isn't on WhatsApp", "Este número não está no WhatsApp"), Style::new().fg(crate::theme::meta_in()))
+                    (tr!("This number isn't on WhatsApp"), Style::new().fg(crate::theme::meta_in()))
                 };
                 lines.extend(contact_item(&phone(&n.jid), sub, style, width, avatar_w, on));
                 pictures.push((y, n.jid.clone(), false));
@@ -1176,10 +1173,10 @@ fn chat_item(c: &Chat, width: usize, avatar: Option<u16>, lit: bool, typing: boo
     let mut left: Vec<Span> = vec![Span::raw(lead)];
     let room = inner.saturating_sub(right_w + 1);
     if typing {
-        left.push(Span::styled(truncate(tr!("typing…", "digitando…"), room), Style::new().fg(green())));
+        left.push(Span::styled(truncate(tr!("typing…"), room), Style::new().fg(green())));
     } else if let Some(d) = draft {
         // What was left unsent, in place of the last message, as on the Web.
-        let label = tr!("Draft: ", "Rascunho: ");
+        let label = tr!("Draft: ");
         left.push(Span::styled(truncate(label, room), Style::new().fg(green()).bold()));
         left.push(Span::styled(truncate(&d, room.saturating_sub(label.width())), Style::new().fg(crate::theme::meta_in())));
     } else {
@@ -1222,8 +1219,8 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
         let mut lines = vec![
             Line::from("WhatsTUI").fg(green()).bold(),
             Line::default(),
-            Line::from(tr!("Pick a chat on the left", "Escolha uma conversa à esquerda")).style(dim()),
-            Line::from(tr!("↑↓ move · Enter opens · / search · ? shortcuts", "↑↓ navega · Enter abre · / busca · ? atalhos")).style(dim()),
+            Line::from(tr!("Pick a chat on the left")).style(dim()),
+            Line::from(tr!("↑↓ move · Enter opens · / search · ? shortcuts")).style(dim()),
         ];
         let logo = logo_lines();
         if area.height as usize >= lines.len() + logo.len() + 4 {
@@ -1267,11 +1264,11 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
     let name = display_name(&app.name_of(&jid).unwrap_or_else(|| phone(&jid)), &jid);
     let number = phone(&jid);
     let sub = match app.typing.get(&jid) {
-        Some((who, _)) if group => Span::styled(tr!(format!("{who} is typing…"), format!("{who} está digitando…")), Style::new().fg(green())),
-        Some(_) => Span::styled(tr!("typing…", "digitando…"), Style::new().fg(green())),
-        None if jid == "0@s.whatsapp.net" => Span::styled(tr!("Official WhatsApp account", "Conta oficial do WhatsApp"), Style::new().fg(crate::theme::meta_in())),
-        None if group => Span::styled(tr!("click here for group info", "clique para ver os dados do grupo"), Style::new().fg(crate::theme::meta_in())),
-        None if name == number => Span::styled(tr!("click here for contact info", "clique para ver os dados do contato"), Style::new().fg(crate::theme::meta_in())),
+        Some((who, _)) if group => Span::styled(tr!("{who} is typing…", who = who), Style::new().fg(green())),
+        Some(_) => Span::styled(tr!("typing…"), Style::new().fg(green())),
+        None if jid == "0@s.whatsapp.net" => Span::styled(tr!("Official WhatsApp account"), Style::new().fg(crate::theme::meta_in())),
+        None if group => Span::styled(tr!("click here for group info"), Style::new().fg(crate::theme::meta_in())),
+        None if name == number => Span::styled(tr!("click here for contact info"), Style::new().fg(crate::theme::meta_in())),
         None => Span::styled(number, Style::new().fg(crate::theme::meta_in())),
     };
     // The check after the name, as WhatsApp Web marks itself and verified businesses.
@@ -1530,14 +1527,11 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
         let text = if app.input.is_empty() && i == 0 {
             let hint = if picking {
                 // What the picked message takes.
-                tr!(
-                    "↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back",
-                    "↑↓ navega · Enter abre · E edita · R reage · F encaminha · Del apaga · m menu · Esc volta"
-                )
+                tr!("↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back")
             } else if focused {
-                tr!("Type a message", "Digite uma mensagem")
+                tr!("Type a message")
             } else {
-                tr!("Type a message (Tab)", "Digite uma mensagem (Tab)")
+                tr!("Type a message (Tab)")
             };
             vec![Span::styled(truncate(hint, width), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field()))]
         } else {
@@ -1741,7 +1735,7 @@ fn audio_rows(a: &Audio, now: Option<&Now>, from_me: bool, bg: Color, meta_fg: C
     top.push(Span::styled("─".repeat(track_w - 1 - knob), on(meta_fg)));
     top.push(blank(1));
     let time = match pos {
-        _ if !a.playable => tr!("unavailable", "indisponível").to_string(),
+        _ if !a.playable => tr!("unavailable").to_string(),
         Some(p) => clock_secs(p),
         None => clock_secs(dur),
     };
@@ -1795,8 +1789,8 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
         }
         if let Some((_, n)) = unread.filter(|(id, _)| *id == m.id) {
             let label = match n {
-                1 => tr!(" 1 unread message ", " 1 mensagem não lida ").to_string(),
-                _ => tr!(format!(" {n} unread messages "), format!(" {n} mensagens não lidas ")),
+                1 => tr!(" 1 unread message ").to_string(),
+                _ => tr!(" {n} unread messages ", n = n),
             };
             out.push(Line::default());
             out.push(pill_line(label, green(), width));
@@ -1877,7 +1871,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
         }
         // Forwarded: WhatsApp's label in italics, over the rest.
         if m.forwarded > 0 {
-            let label = if m.forwarded >= crate::forward::OFTEN { tr!("Forwarded many times", "Encaminhada com frequência") } else { tr!("Forwarded", "Encaminhada") };
+            let label = if m.forwarded >= crate::forward::OFTEN { tr!("Forwarded many times") } else { tr!("Forwarded") };
             rows.push(vec![Span::styled(truncate(&format!("{} {label}", crate::forward::LABEL), inner), meta.add_modifier(Modifier::ITALIC))]);
         }
         // A quote in a box of its own, as WhatsApp Web's: a bar in its
@@ -1967,7 +1961,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
                 found.retain(|&(r, ..)| r < text.len());
                 map.truncate(text.len());
                 let dots = "… ";
-                let read_more = tr!("Read more", "Ler mais");
+                let read_more = tr!("Read more");
                 more = Some((rows.len() + text.len(), dots.width(), read_more.width(), full - text.len() - 1, full_w));
                 text.push(vec![Span::styled(dots, body), Span::styled(read_more, mention)]);
             }
@@ -2151,20 +2145,20 @@ fn call_line(c: &crate::bridge::Call, from_me: bool, time: &str, width: usize) -
     let missed = c.outcome == "missed" && !from_me;
     let icon = if c.video { VIDEO_CALL_ICON } else { CALL_ICON };
     let what = match (c.video, c.group) {
-        (true, true) => tr!("Group video call", "Chamada de vídeo em grupo"),
-        (true, false) => tr!("Video call", "Chamada de vídeo"),
-        (false, true) => tr!("Group voice call", "Ligação de voz em grupo"),
-        (false, false) => tr!("Voice call", "Ligação de voz"),
+        (true, true) => tr!("Group video call"),
+        (true, false) => tr!("Video call"),
+        (false, true) => tr!("Group voice call"),
+        (false, false) => tr!("Voice call"),
     };
     let note = match c.outcome.as_str() {
         "answered" if c.secs > 0 => call_length(c.secs),
-        "answered" => tr!("Answered", "Atendida").into(),
-        "elsewhere" => tr!("Answered on another device", "Atendida em outro dispositivo").into(),
-        "missed" if from_me => tr!("No answer", "Não atendida").into(),
-        "missed" => tr!("Missed", "Perdida").into(),
-        "rejected" => tr!("Declined", "Recusada").into(),
-        "unanswered" => tr!("No answer", "Não atendida").into(),
-        "ongoing" => tr!("Ongoing", "Em andamento").into(),
+        "answered" => tr!("Answered").into(),
+        "elsewhere" => tr!("Answered on another device").into(),
+        "missed" if from_me => tr!("No answer").into(),
+        "missed" => tr!("Missed").into(),
+        "rejected" => tr!("Declined").into(),
+        "unanswered" => tr!("No answer").into(),
+        "ongoing" => tr!("Ongoing").into(),
         _ => String::new(),
     };
     let head = format!(" {icon} ");
@@ -2186,7 +2180,7 @@ fn call_line(c: &crate::bridge::Call, from_me: bool, time: &str, width: usize) -
 /// A call's length, as WhatsApp words it: 19 seconds, 1 min 5 s, 1 h 2 min.
 fn call_length(secs: u64) -> String {
     if secs < 60 {
-        let unit = if secs == 1 { tr!("second", "segundo") } else { tr!("seconds", "segundos") };
+        let unit = if secs == 1 { tr!("second") } else { tr!("seconds") };
         return format!("{secs} {unit}");
     }
     let (h, m, s) = (secs / 3600, secs % 3600 / 60, secs % 60);
@@ -2254,7 +2248,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
     let w = inner.width as usize;
 
     // The header, as tall as the conversation's so their rules line up.
-    let title = if group { tr!("Group info", "Dados do grupo") } else { tr!("Contact info", "Dados do contato") };
+    let title = if group { tr!("Group info") } else { tr!("Contact info") };
     f.render_widget(
         Paragraph::new(Line::from(vec![Span::styled(" ✕   ", Style::new().fg(crate::theme::meta_in())), Span::styled(title, Style::new().fg(crate::theme::text()).bold())]))
             .block(Block::new().borders(Borders::BOTTOM).border_style(dim())),
@@ -2294,7 +2288,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
         None => {
             lines.push(center_line(display_name(&fallback, &chat), text.bold()));
             lines.push(Line::default());
-            lines.push(center_line(tr!("Loading…", "Carregando…").into(), meta));
+            lines.push(center_line(tr!("Loading…").into(), meta));
         }
         Some(d) => {
             // A hidden number's (@lid) number, when the bridge knows it.
@@ -2304,7 +2298,8 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
             let number = phone(&who);
             if group {
                 let n = d.members.len();
-                lines.push(center_line(tr!(format!("Group · {n} {}", if n == 1 { "member" } else { "members" }), format!("Grupo · {n} membros")), meta));
+                let kind = if n == 1 { tr!("member") } else { tr!("members") };
+                lines.push(center_line(tr!("Group · {n} {kind}", n = n, kind = kind), meta));
             } else if !number.is_empty() && number != name {
                 lines.push(center_line(number, meta));
             }
@@ -2317,7 +2312,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
             // Open or not, as WhatsApp Web puts it: "Aberta até às 17:00".
             let open = (!d.hours.is_empty()).then(|| opening(&d.hours, d.tz));
             if let Some(o) = &open {
-                let (word, color) = if o.open { (tr!("Open", "Aberta"), green()) } else { (tr!("Closed", "Fechada"), crate::theme::closed()) };
+                let (word, color) = if o.open { (tr!("open.call"), green()) } else { (tr!("Closed"), crate::theme::closed()) };
                 let mut spans = vec![Span::styled(word, Style::new().fg(color))];
                 if !o.next.is_empty() {
                     spans.push(Span::styled(format!(" {}", o.next), meta));
@@ -2326,24 +2321,24 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
             }
             if !d.error.is_empty() {
                 lines.push(Line::default());
-                lines.push(center_line(tr!(format!("Couldn't load: {}", d.error), format!("Não carregou: {}", d.error)), Style::new().fg(crate::theme::red())));
+                lines.push(center_line(tr!("Couldn't load: {error}", error =  d.error), Style::new().fg(crate::theme::red())));
             }
 
             if group {
-                section(&mut lines, w, tr!("Description", "Descrição"), "");
+                section(&mut lines, w, tr!("Description"), "");
                 if d.about.trim().is_empty() {
-                    lines.push(Line::from(Span::styled(tr!("  No description", "  Sem descrição"), meta)));
+                    lines.push(Line::from(Span::styled(tr!("  No description"), meta)));
                 } else {
                     paragraph(&mut lines, &d.about, text_w, "  ");
                 }
                 if d.created > 0 {
-                    section(&mut lines, w, tr!("Created", "Criado em"), "");
-                    let when = local(d.created).format(tr!("%d/%m/%Y at %H:%M", "%d/%m/%Y às %H:%M"));
+                    section(&mut lines, w, tr!("Created"), "");
+                    let when = local(d.created).format(tr!("date.datetime"));
                     lines.push(Line::from(Span::styled(format!("  {when}"), text)));
                 }
             }
             if d.biz {
-                section(&mut lines, w, tr!("Business account", "Conta comercial"), INFO);
+                section(&mut lines, w, tr!("Business account"), INFO);
                 let before = lines.len();
                 // A blank row between the details, as WhatsApp Web spaces them.
                 let gap = |lines: &mut Vec<Line<'static>>| {
@@ -2364,9 +2359,9 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
                     gap(&mut lines);
                     week_row = Some(lines.len());
                     let (now, color) = match (o.always, o.open) {
-                        (true, _) => (tr!("Open 24 hours", "Aberta 24 horas"), green()),
-                        (_, true) => (tr!("Open now", "Aberta agora"), green()),
-                        _ => (tr!("Closed now", "Fechada agora"), crate::theme::closed()),
+                        (true, _) => (tr!("Open 24 hours"), green()),
+                        (_, true) => (tr!("Open now"), green()),
+                        _ => (tr!("Closed now"), crate::theme::closed()),
                     };
                     let today = if o.always { String::new() } else { day_hours(&d.hours, o.day) };
                     let right = format!("{today}  {}", if view.week { UP } else { DOWN });
@@ -2397,7 +2392,7 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
                         lines.push(Line::from(Span::styled(format!("  {l}"), text)));
                     }
                     if !d.maps.is_empty() {
-                        lines.push(Line::from(Span::styled(tr!(format!("  {PIN} Open in Google Maps"), format!("  {PIN} Abrir no Google Maps")), Style::new().fg(green()))));
+                        lines.push(Line::from(Span::styled(tr!("  {PIN} Open in Google Maps", PIN = PIN), Style::new().fg(green()))));
                         maps_rows = Some((from, lines.len()));
                     }
                 }
@@ -2410,17 +2405,18 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
                     in_green(&mut lines, site);
                 }
                 if lines.len() == before {
-                    lines.push(Line::from(Span::styled(tr!("  This is a business account.", "  Esta é uma conta comercial."), meta)));
+                    lines.push(Line::from(Span::styled(tr!("  This is a business account."), meta)));
                 }
             }
             if !group && !d.about.trim().is_empty() {
-                section(&mut lines, w, tr!("About", "Recado"), "");
+                section(&mut lines, w, tr!("About"), "");
                 paragraph(&mut lines, &d.about, text_w, "  ");
             }
 
             if group && !d.members.is_empty() {
                 let n = d.members.len();
-                section(&mut lines, w, &tr!(format!("{n} {}", if n == 1 { "member" } else { "members" }), format!("{n} membros")), "");
+                let kind = if n == 1 { tr!("member") } else { tr!("members") };
+                section(&mut lines, w, &tr!("{n} {kind}", n = n, kind = kind), "");
                 let avatar = avatar_cells(app).map(|(w, _)| w);
                 let lead = match avatar {
                     Some(a) => " ".repeat(a as usize + 4),
@@ -2429,10 +2425,10 @@ fn profile_panel(f: &mut Frame, app: &mut App, area: Rect, beside: bool) {
                 let room = w.saturating_sub(lead.width() + 2);
                 for m in &d.members {
                     let row = lines.len();
-                    let name = if m.me { tr!("You", "Você").to_string() } else { display_name(&m.name, &m.jid) };
+                    let name = if m.me { tr!("You").to_string() } else { display_name(&m.name, &m.jid) };
                     let number = phone(&m.jid);
                     let sub = if !m.me && number != name { number } else { String::new() };
-                    let tag = if m.admin { tr!(" Group admin ", " Admin do grupo ") } else { "" };
+                    let tag = if m.admin { tr!(" Group admin ") } else { "" };
                     let tag_w = if m.admin { tag.width() + 2 } else { 0 };
                     let name = truncate(&name, room.saturating_sub(tag_w + 1));
                     let gap = room.saturating_sub(name.width() + tag_w);
@@ -2530,13 +2526,13 @@ fn day_hours(hours: &[Hours], day: u8) -> String {
         .iter()
         .filter(|h| h.day == day)
         .map(|h| match h.mode.as_str() {
-            "open_24h" => tr!("Open 24 hours", "Aberta 24 horas").into(),
-            "appointment_only" => tr!("By appointment only", "Com agendamento").into(),
+            "open_24h" => tr!("Open 24 hours").into(),
+            "appointment_only" => tr!("By appointment only").into(),
             _ => format!("{} - {}", clock(h.open), clock(h.close)),
         })
         .collect();
     if spans.is_empty() {
-        tr!("Closed", "Fechada").into()
+        tr!("Closed").into()
     } else {
         spans.join(", ")
     }
@@ -2557,13 +2553,13 @@ fn opening(hours: &[Hours], tz: Option<i32>) -> Opening {
     let end = |h: &Hours| if h.close <= h.open { h.close + 1440 } else { h.close };
     let timed = |h: &&Hours| h.mode != "open_24h" && h.mode != "appointment_only";
     if all_day(day) {
-        return Opening { open: true, always: false, next: tr!("24 hours today", "24 horas hoje").into(), day };
+        return Opening { open: true, always: false, next: tr!("24 hours today").into(), day };
     }
     for h in hours.iter().filter(timed) {
         let today = h.day == day && min >= h.open && min < end(h);
         let from_yesterday = h.day == (day + 6) % 7 && end(h) > 1440 && min < end(h) - 1440;
         if today || from_yesterday {
-            return Opening { open: true, always: false, next: tr!(format!("until {}", clock(h.close)), format!("até às {}", clock(h.close))), day };
+            return Opening { open: true, always: false, next: tr!("until {time}", time =  clock(h.close)), day };
         }
     }
     // Closed: when it opens next, later today or on a coming day.
@@ -2578,10 +2574,10 @@ fn opening(hours: &[Hours], tz: Option<i32>) -> Opening {
         if let Some(o) = start {
             let when = match k {
                 0 => String::new(),
-                1 => tr!("tomorrow ", "amanhã ").into(),
+                1 => tr!("tomorrow ").into(),
                 _ => format!("{} ", day_name(d)),
             };
-            return Opening { open: false, always: false, next: tr!(format!("opens {when}at {}", clock(o)), format!("abre {when}às {}", clock(o))), day };
+            return Opening { open: false, always: false, next: tr!("opens {when}at {time}", time =  clock(o), when = when), day };
         }
     }
     Opening { open: false, always: false, next: String::new(), day }
@@ -2675,7 +2671,7 @@ fn short_time(ts: i64) -> String {
     let days = (Local::now().date_naive() - t.date_naive()).num_days();
     match days {
         0 => t.format("%H:%M").to_string(),
-        1 => tr!("Yesterday", "Ontem").into(),
+        1 => tr!("Yesterday").into(),
         2..=6 => weekday(t).into(),
         _ => t.format("%d/%m/%Y").to_string(),
     }
@@ -2684,28 +2680,19 @@ fn short_time(ts: i64) -> String {
 pub(crate) fn day_label(t: DateTime<Local>) -> String {
     let days = (Local::now().date_naive() - t.date_naive()).num_days();
     match days {
-        0 => tr!("Today", "Hoje").into(),
-        1 => tr!("Yesterday", "Ontem").into(),
+        0 => tr!("Today").into(),
+        1 => tr!("Yesterday").into(),
         2..=6 => weekday(t).into(),
         _ => t.format("%d/%m/%Y").to_string(),
     }
 }
 
-/// The week's days from Monday, in English and in Portuguese.
-const DAYS: [(&str, &str); 7] = [
-    ("Monday", "segunda-feira"),
-    ("Tuesday", "terça-feira"),
-    ("Wednesday", "quarta-feira"),
-    ("Thursday", "quinta-feira"),
-    ("Friday", "sexta-feira"),
-    ("Saturday", "sábado"),
-    ("Sunday", "domingo"),
-];
+/// The week's days from Monday; the names live in the dictionaries.
+const DAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /// A day's name, 0 for Monday.
 fn day_name(day: u8) -> &'static str {
-    let (en, pt) = DAYS[day as usize % 7];
-    tr!(en, pt)
+    tr!(DAYS[day as usize % 7])
 }
 
 fn weekday(t: DateTime<Local>) -> &'static str {

@@ -19,12 +19,15 @@ import (
 )
 
 // What a message whose content wasn't kept reads as: textOf's labels, not
-// text to send again. In both languages: the database keeps what earlier
-// runs wrote, in whichever one they ran in.
-var labels = []string{
-	"📷 Photo", "📷 Foto", "🎥 Video", "🎥 Vídeo", "🎤 Audio", "🎤 Áudio", "📄 ",
-	"💟 Sticker", "💟 Figurinha", "👤 ", "📍 Location", "📍 Live location", "📍 Localização", "📊 ",
-}
+// text to send again. In every language: the database keeps what earlier
+// runs wrote, in whichever one they ran in. The icon-only ones have no text.
+var labels = func() []string {
+	out := []string{"📄 ", "👤 ", "📊 "}
+	for _, key := range []string{"📷 Photo", "🎥 Video", "🎤 Audio", "💟 Sticker", "📍 Location", "📍 Live location"} {
+		out = append(out, trAll(key)...)
+	}
+	return out
+}()
 
 // fwdMsg is one message to forward: what goes, and the original's place.
 type fwdMsg struct {
@@ -108,7 +111,7 @@ func (b *Bridge) forward(chat string, ids, to []string) {
 		}
 	}
 	if len(msgs) < len(ids) {
-		emit(map[string]any{"t": "error", "text": tr("Some messages can't be forwarded", "Algumas mensagens não podem ser encaminhadas")})
+		emit(map[string]any{"t": "error", "text": tr("Some messages can't be forwarded")})
 	}
 	if len(msgs) == 0 {
 		return
@@ -156,7 +159,7 @@ func (b *Bridge) forward(chat string, ids, to []string) {
 	b.dirty.Store(true)
 	for _, o := range outs {
 		if _, err := b.cli.SendMessage(b.ctx, o.jid, o.msg, whatsmeow.SendRequestExtra{ID: o.id}); err != nil {
-			emit(map[string]any{"t": "error", "text": tr("couldn't forward: ", "não encaminhou: ") + err.Error()})
+			emit(map[string]any{"t": "error", "text": tr("couldn't forward: ") + err.Error()})
 			continue
 		}
 		b.setStatus(o.jid, []types.MessageID{o.id}, 1)
@@ -191,7 +194,7 @@ func (b *Bridge) chatSubs() {
 				names = names[:30]
 			}
 			if you {
-				names = append(names, tr("You", "Você"))
+				names = append(names, tr("You"))
 			}
 			subs[g.JID.String()] = strings.Join(names, ", ")
 		}

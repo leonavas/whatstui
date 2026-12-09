@@ -15,16 +15,17 @@ use std::sync::OnceLock;
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-/// Each tab's icon and its section's title, in English and in Portuguese.
-const TABS: [(&str, &str, &str); 8] = [
-    ("\u{f118}", "Smileys & people", "Smileys e pessoas"),
-    ("\u{f1b0}", "Animals & nature", "Animais e natureza"),
-    ("\u{f0f4}", "Food & drink", "Comidas e bebidas"),
-    ("\u{f1e3}", "Activity", "Atividades"),
-    ("\u{f1b9}", "Travel & places", "Viagens e lugares"),
-    ("\u{f0eb}", "Objects", "Objetos"),
-    ("\u{f08a}", "Symbols", "Símbolos"),
-    ("\u{f024}", "Flags", "Bandeiras"),
+/// Each tab's icon and its section's title key; the title itself lives in
+/// the dictionaries (`locales/ui/*.tsv`).
+const TABS: [(&str, &str); 8] = [
+    ("\u{f118}", "Smileys & people"),
+    ("\u{f1b0}", "Animals & nature"),
+    ("\u{f0f4}", "Food & drink"),
+    ("\u{f1e3}", "Activity"),
+    ("\u{f1b9}", "Travel & places"),
+    ("\u{f0eb}", "Objects"),
+    ("\u{f08a}", "Symbols"),
+    ("\u{f024}", "Flags"),
 ];
 /// Each emoji's columns in the grid.
 const CELL: u16 = 4;
@@ -141,12 +142,12 @@ impl Panel {
     fn rows(&self) -> Vec<Row<'_>> {
         let mut sections: Vec<(&'static str, Option<usize>, &[&'static str])> = Vec::new();
         if !self.query.is_empty() {
-            sections.push((tr!("Results", "Resultados"), None, &self.found));
+            sections.push((tr!("Results"), None, &self.found));
         } else {
             if !self.shown_recent.is_empty() {
-                sections.push((tr!("Recent", "Recentes"), Some(0), &self.shown_recent));
+                sections.push((tr!("Recent"), Some(0), &self.shown_recent));
             }
-            sections.extend(TABS.iter().zip(cats()).enumerate().map(|(i, ((_, en, pt), list))| (tr!(*en, *pt), Some(i), list.as_slice())));
+            sections.extend(TABS.iter().zip(cats()).enumerate().map(|(i, ((_, key), list))| (tr!(*key), Some(i), list.as_slice())));
         }
         let mut rows = Vec::new();
         let mut n = 0;
@@ -438,7 +439,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     let field = Style::new().fg(crate::theme::text()).bg(crate::theme::field());
     let room = iw.saturating_sub(7);
     let (text, style) = if p.query.is_empty() {
-        (tr!("Search emoji", "Pesquisar emoji").to_string(), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field()))
+        (tr!("Search emoji").to_string(), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field()))
     } else {
         let mut t: Vec<&str> = p.query.graphemes(true).collect();
         while t.concat().width() > room {
@@ -487,7 +488,7 @@ pub fn draw(f: &mut Frame, app: &mut App) {
         lines.push(Line::from(spans));
     }
     if total == 0 {
-        lines.push(Line::from(Span::styled(format!("{}{}", " ".repeat(lead), tr!("No emoji found", "Nenhum emoji encontrado")), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill()))));
+        lines.push(Line::from(Span::styled(format!("{}{}", " ".repeat(lead), tr!("No emoji found")), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill()))));
     }
     while lines.len() < h as usize - 1 {
         lines.push(blank(bg));

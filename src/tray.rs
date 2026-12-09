@@ -50,8 +50,8 @@ impl Item {
     fn label(&self) -> String {
         match self.unread {
             0 => "WhatsTUI".into(),
-            1 => tr!("WhatsTUI · 1 unread chat", "WhatsTUI · 1 conversa não lida").into(),
-            n => tr!(format!("WhatsTUI · {n} unread chats"), format!("WhatsTUI · {n} conversas não lidas")),
+            1 => tr!("WhatsTUI · 1 unread chat").into(),
+            n => tr!("WhatsTUI · {n} unread chats", n = n),
         }
     }
 }
@@ -97,9 +97,9 @@ impl ksni::Tray for Item {
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use ksni::menu::StandardItem;
         vec![
-            StandardItem { label: tr!("Open", "Abrir").into(), activate: Box::new(|_: &mut Self| focus()), ..Default::default() }.into(),
+            StandardItem { label: tr!("open.menu").into(), activate: Box::new(|_: &mut Self| focus()), ..Default::default() }.into(),
             StandardItem {
-                label: tr!("Quit", "Sair").into(),
+                label: tr!("Quit").into(),
                 activate: Box::new(|i: &mut Self| {
                     let _ = i.events.send(Ev::Remote(Cmd::Quit));
                 }),

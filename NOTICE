@@ -11,6 +11,7 @@ licensed under the Mozilla Public License 2.0.
 The icons in assets/ are drawn from the WhatsApp glyph published by
 Simple Icons (https://simpleicons.org), CC0 1.0.
 
-src/emoji_pt.txt is derived from the Unicode CLDR annotations
-(https://github.com/unicode-org/cldr), Copyright © 1991-2026 Unicode, Inc.,
-distributed under the Unicode License v3 (https://www.unicode.org/license.txt).
+src/emoji_pt.txt and src/emoji_es.txt are derived from the Unicode CLDR
+annotations (https://github.com/unicode-org/cldr), Copyright © 1991-2026
+Unicode, Inc., distributed under the Unicode License v3
+(https://www.unicode.org/license.txt).

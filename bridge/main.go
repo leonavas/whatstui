@@ -184,10 +184,10 @@ type avatarReq struct {
 
 // What the TUI says where nothing can be sent.
 var (
-	officialOnly = tr("Only WhatsApp can send messages", "Somente o WhatsApp pode enviar mensagens")
-	adminsOnly   = tr("Only admins can send messages", "Somente admins podem enviar mensagens")
-	notMember    = tr("You can't send messages to this group because you're no longer a participant", "Você não pode enviar mensagens para este grupo porque não é mais participante")
-	cantSend     = tr("You can't send messages to this chat", "Não é possível enviar mensagens para esta conversa")
+	officialOnly = tr("Only WhatsApp can send messages")
+	adminsOnly   = tr("Only admins can send messages")
+	notMember    = tr("You can't send messages to this group because you're no longer a participant")
+	cantSend     = tr("You can't send messages to this chat")
 )
 
 const schema = `
@@ -484,7 +484,7 @@ func (b *Bridge) commands() {
 		case "logout":
 			// Unlinks this device on the phone too; offline, nothing changes.
 			if err := b.cli.Logout(b.ctx); err != nil {
-				emit(map[string]any{"t": "error", "text": tr("couldn't log out: ", "não desconectou: ") + err.Error()})
+				emit(map[string]any{"t": "error", "text": tr("couldn't log out: ") + err.Error()})
 				continue
 			}
 			b.wipe()
@@ -630,7 +630,7 @@ func (b *Bridge) contactName(j types.JID) string {
 
 func (b *Bridge) senderName(j types.JID, push string) string {
 	if j.User == b.me().User {
-		return tr("You", "Você")
+		return tr("You")
 	}
 	if n := b.contactName(j); n != "" {
 		return n
@@ -854,23 +854,23 @@ func textOf(m *waE2E.Message) (string, bool) {
 	case m.GetExtendedTextMessage() != nil:
 		return m.GetExtendedTextMessage().GetText(), true
 	case m.GetImageMessage() != nil:
-		return withCaption(tr("📷 Photo", "📷 Foto"), m.GetImageMessage().GetCaption()), true
+		return withCaption(tr("📷 Photo"), m.GetImageMessage().GetCaption()), true
 	case m.GetVideoMessage() != nil:
-		return withCaption(tr("🎥 Video", "🎥 Vídeo"), m.GetVideoMessage().GetCaption()), true
+		return withCaption(tr("🎥 Video"), m.GetVideoMessage().GetCaption()), true
 	case m.GetAudioMessage() != nil:
 		s := m.GetAudioMessage().GetSeconds()
-		return fmt.Sprintf(tr("🎤 Audio %d:%02d", "🎤 Áudio %d:%02d"), s/60, s%60), true
+		return fmt.Sprintf(tr("🎤 Audio %d:%02d"), s/60, s%60), true
 	case m.GetDocumentMessage() != nil:
 		d := m.GetDocumentMessage()
 		return withCaption("📄 "+d.GetFileName(), d.GetCaption()), true
 	case m.GetStickerMessage() != nil:
-		return tr("💟 Sticker", "💟 Figurinha"), true
+		return tr("💟 Sticker"), true
 	case m.GetContactMessage() != nil:
 		return "👤 " + m.GetContactMessage().GetDisplayName(), true
 	case m.GetLocationMessage() != nil:
-		return tr("📍 Location", "📍 Localização"), true
+		return tr("📍 Location"), true
 	case m.GetLiveLocationMessage() != nil:
-		return tr("📍 Live location", "📍 Localização em tempo real"), true
+		return tr("📍 Live location"), true
 	case m.GetPollCreationMessage() != nil:
 		return "📊 " + m.GetPollCreationMessage().GetName(), true
 	case m.GetPollCreationMessageV3() != nil:
@@ -1222,14 +1222,14 @@ func (b *Bridge) chats() []Chat {
 		c.Favorite = fav > 0
 		if !c.Group {
 			if jid.User == b.me().User {
-				c.Name = tr("You (message yourself)", "Você (mensagens para si)")
+				c.Name = tr("You (message yourself)")
 			} else if n := b.contactName(jid); n != "" {
 				c.Name = n
 			} else if c.Name == "" {
 				c.Name = b.senderName(jid, "")
 			}
 		} else if c.Name == "" {
-			c.Name = tr("Group", "Grupo")
+			c.Name = tr("Group")
 		}
 		c.Preview = withMentions(c.Preview, b.mentions(c.Preview, seen))
 		// A call reads as WhatsApp Web lists it: no ticks, nobody's name before it.
@@ -1368,7 +1368,7 @@ func (b *Bridge) send(chat, text, reply string) {
 	}
 	id := b.cli.GenerateMessageID()
 	me := b.me()
-	m := &Msg{Chat: chat, ID: id, Sender: me.String(), SenderName: tr("You", "Você"), FromMe: true, TS: time.Now().Unix(), Text: text}
+	m := &Msg{Chat: chat, ID: id, Sender: me.String(), SenderName: tr("You"), FromMe: true, TS: time.Now().Unix(), Text: text}
 	out := &waE2E.Message{Conversation: proto.String(text)}
 	q := b.quoting(chat, reply)
 	mentioned, all := b.mentionedJIDs(jid, text)
@@ -1393,7 +1393,7 @@ func (b *Bridge) send(chat, text, reply string) {
 
 	_, err = b.cli.SendMessage(b.ctx, jid, out, whatsmeow.SendRequestExtra{ID: id})
 	if err != nil {
-		emit(map[string]any{"t": "error", "text": tr("couldn't send: ", "não enviou: ") + err.Error()})
+		emit(map[string]any{"t": "error", "text": tr("couldn't send: ") + err.Error()})
 		return
 	}
 	b.setStatus(jid, []types.MessageID{id}, 1)
@@ -1557,7 +1557,7 @@ func (b *Bridge) profile(chat string) {
 	defer b.photo(chat, jid)
 	if jid == types.PSAJID {
 		p["name"] = "WhatsApp"
-		p["about"] = tr("Official WhatsApp account", "Conta oficial do WhatsApp")
+		p["about"] = tr("Official WhatsApp account")
 		emit(p)
 		return
 	}

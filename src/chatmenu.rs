@@ -44,13 +44,12 @@ enum Act {
     Delete,
 }
 
-/// "Silenciar notificações" for: seconds, 0 for always; the label in
-/// English and in Portuguese (`mute_label`).
-const MUTES: [(i64, &str, &str); 3] = [(8 * 3600, "8 hours", "8 horas"), (7 * 24 * 3600, "1 week", "1 semana"), (0, "Always", "Sempre")];
+/// "Silenciar notificações" for: seconds, 0 for always; the label's key in
+/// the dictionaries (`mute_label`).
+const MUTES: [(i64, &str); 3] = [(8 * 3600, "8 hours"), (7 * 24 * 3600, "1 week"), (0, "Always")];
 
 fn mute_label(i: usize) -> &'static str {
-    let (_, en, pt) = MUTES[i];
-    tr!(en, pt)
+    tr!(MUTES[i].1)
 }
 
 pub struct Popup {
@@ -91,20 +90,20 @@ fn acts(c: &Chat) -> Vec<Act> {
 /// Its icon, label and what goes at the right, flipped by the chat's state.
 fn label(a: Act, c: &Chat, confirm: bool) -> (&'static str, &'static str, &'static str) {
     match a {
-        Act::Archive if c.archived => (ARCHIVE, tr!("Unarchive chat", "Desarquivar conversa"), ""),
-        Act::Archive => (ARCHIVE, tr!("Archive chat", "Arquivar conversa"), ""),
-        Act::Pin if c.pinned => (UNPIN, tr!("Unpin chat", "Desafixar conversa"), ""),
-        Act::Pin => (PINNED, tr!("Pin chat", "Fixar conversa"), ""),
-        Act::Read if c.unread > 0 => (READ, tr!("Mark as read", "Marcar como lida"), ""),
-        Act::Read => (UNREAD, tr!("Mark as unread", "Marcar como não lida"), ""),
-        Act::Mute if c.muted => (BELL, tr!("Unmute notifications", "Reativar notificações"), ""),
-        Act::Mute => (MUTED, tr!("Mute notifications", "Silenciar notificações"), "›"),
-        Act::Favorite if c.favorite => (UNHEART, tr!("Remove from Favorites", "Remover dos Favoritos"), ""),
-        Act::Favorite => (HEART, tr!("Add to Favorites", "Adicionar aos Favoritos"), ""),
-        Act::Clear if confirm => (ERASE, tr!("Clear? Enter confirms", "Limpar? Enter confirma"), ""),
-        Act::Clear => (ERASE, tr!("Clear chat", "Limpar conversa"), ""),
-        Act::Delete if confirm => (TRASH, tr!("Delete? Enter confirms", "Apagar? Enter confirma"), ""),
-        Act::Delete => (TRASH, tr!("Delete chat", "Apagar conversa"), ""),
+        Act::Archive if c.archived => (ARCHIVE, tr!("Unarchive chat"), ""),
+        Act::Archive => (ARCHIVE, tr!("Archive chat"), ""),
+        Act::Pin if c.pinned => (UNPIN, tr!("Unpin chat"), ""),
+        Act::Pin => (PINNED, tr!("Pin chat"), ""),
+        Act::Read if c.unread > 0 => (READ, tr!("Mark as read"), ""),
+        Act::Read => (UNREAD, tr!("Mark as unread"), ""),
+        Act::Mute if c.muted => (BELL, tr!("Unmute notifications"), ""),
+        Act::Mute => (MUTED, tr!("Mute notifications"), "›"),
+        Act::Favorite if c.favorite => (UNHEART, tr!("Remove from Favorites"), ""),
+        Act::Favorite => (HEART, tr!("Add to Favorites"), ""),
+        Act::Clear if confirm => (ERASE, tr!("Clear? Enter confirms"), ""),
+        Act::Clear => (ERASE, tr!("Clear chat"), ""),
+        Act::Delete if confirm => (TRASH, tr!("Delete? Enter confirms"), ""),
+        Act::Delete => (TRASH, tr!("Delete chat"), ""),
         Act::Sep => ("", "", ""),
     }
 }
@@ -207,7 +206,7 @@ impl App {
             Act::Sep => close = false,
             Act::Archive => self.act(&jid, if c.archived { "unarchive" } else { "archive" }, json!({})),
             Act::Pin if !c.pinned && self.chats.iter().filter(|x| x.pinned).count() >= MAX_PINNED => {
-                self.note(tr!("You can only pin up to 3 chats", "Você só pode fixar até 3 conversas"));
+                self.note(tr!("You can only pin up to 3 chats"));
             }
             Act::Pin => self.act(&jid, if c.pinned { "unpin" } else { "pin" }, json!({})),
             Act::Read if c.unread > 0 => {

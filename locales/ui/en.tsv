@@ -1,0 +1,433 @@
+# name: English
+# One text per line: key<TAB>translation.
+# The key is the English text, unless it is a short identifier.
+   Loading…	   Loading…
+   Not delivered yet	   Not delivered yet
+   {EDIT}  Edit message	   {EDIT}  Edit message
+  connecting to WhatsApp…	  connecting to WhatsApp…
+  No description	  No description
+  This is a business account.	  This is a business account.
+  {PIN} Open in Google Maps	  {PIN} Open in Google Maps
+  ↑↓ move · Enter selects · Alt+Enter sends · Esc closes	  ↑↓ move · Enter selects · Alt+Enter sends · Esc closes
+ (edited)	 (edited)
+ 1 unread message 	 1 unread message 
+ Esc closes	 Esc closes
+ Group admin 	 Group admin 
+ Keyboard shortcuts 	 Keyboard shortcuts 
+ Profile 	 Profile 
+ Settings 	 Settings 
+ {arrows} ↑↓ scrolls · Esc closes	 {arrows} ↑↓ scrolls · Esc closes
+ {n} unread messages 	 {n} unread messages 
+ ↑↓ move · Enter selects · Esc closes	 ↑↓ move · Enter selects · Esc closes
+--title=Video · {name}	--title=Video · {name}
+1 hour	1 hour
+1 remaining	1 remaining
+1 selected	1 selected
+1 week	1 week
+2 hours	2 hours
+24 hours today	24 hours today
+30 minutes	30 minutes
+8 hours	8 hours
+@all	@all
+a	a
+About	About
+About changed	About changed
+About WhatsTUI	About WhatsTUI
+Account menu	Account menu
+Activity	Activity
+Add to Favorites	Add to Favorites
+Add to or remove from Favorites	Add to or remove from Favorites
+All	All
+all	all
+All {total}	All {total}
+All, Unread, Favorites, Groups	All, Unread, Favorites, Groups
+Always	Always
+Animals & nature	Animals & nature
+Answered	Answered
+Answered on another device	Answered on another device
+App	App
+Archive chat	Archive chat
+Archive or unarchive	Archive or unarchive
+Archived	Archived
+Attach	Attach
+Audio	Audio
+Back to the list	Back to the list
+Back to the message box	Back to the message box
+Bold	Bold
+Business account	Business account
+By appointment only	By appointment only
+Can't react to this message	Can't react to this message
+Can't reply to this message	Can't reply to this message
+Cancel	Cancel
+Cancel the reply	Cancel the reply
+Change about	Change about
+Change name	Change name
+Change photo	Change photo
+Change your about	Change your about
+Change your name	Change your name
+Change your photo	Change your photo
+Chat	Chat
+Chat menu	Chat menu
+Chats	Chats
+Check for updates	Check for updates
+Check for updates automatically	Check for updates automatically
+Checking for updates…	Checking for updates…
+Clear chat	Clear chat
+Clear the chat	Clear the chat
+Clear the search	Clear the search
+Clear? Enter confirms	Clear? Enter confirms
+click here for contact info	click here for contact info
+click here for group info	click here for group info
+Click to remove	Click to remove
+Close	Close
+close	close
+Close the chat	Close the chat
+Close the info	Close the info
+Closed	Closed
+Closed now	Closed now
+Code	Code
+connected	connected
+connecting…	connecting…
+Contact info	Contact info
+Contact or group info	Contact or group info
+Contact or group photo	Contact or group photo
+Contacts	Contacts
+Copied	Copied
+Copy	Copy
+Copy the selected, or the highlighted text	Copy the selected, or the highlighted text
+couldn't change {whose}: {error}	couldn't change {whose}: {error}
+couldn't check for updates: {e}	couldn't check for updates: {e}
+couldn't download the update: {e}	couldn't download the update: {e}
+couldn't find the executable	couldn't find the executable
+Couldn't load: {error}	Couldn't load: {error}
+couldn't play the video: {e}	couldn't play the video: {e}
+couldn't play: {e}	couldn't play: {e}
+couldn't protect {path}: {e}	couldn't protect {path}: {e}
+couldn't read the image: {e}	couldn't read the image: {e}
+couldn't save the pause: {e}	couldn't save the pause: {e}
+couldn't save the setting: {e}	couldn't save the setting: {e}
+couldn't save: {e}	couldn't save: {e}
+couldn't set up the bridge: {e}	couldn't set up the bridge: {e}
+couldn't start the bridge: {e}	couldn't start the bridge: {e}
+couldn't update: {e}	couldn't update: {e}
+Created	Created
+date.datetime	%d/%m/%Y at %H:%M
+filename.datetime	%Y-%m-%d at %H.%M.%S
+date.month_day	%b %-d
+Declined	Declined
+Delete	Delete
+Delete chat	Delete chat
+Delete for everyone	Delete for everyone
+Delete for me	Delete for me
+Delete message?	Delete message?
+Delete the chat	Delete the chat
+Delete the message	Delete the message
+Delete the previous word	Delete the previous word
+Delete the selected, when deleting	Delete the selected, when deleting
+Delete {n} messages?	Delete {n} messages?
+Delete? Enter confirms	Delete? Enter confirms
+Delivered	Delivered
+Delivered to	Delivered to
+Description	Description
+development build: doesn't update itself, rebuild it	development build: doesn't update itself, rebuild it
+development build: updates are off	development build: updates are off
+Device logged out. Generating a new QR…	Device logged out. Generating a new QR…
+Document	Document
+download	download
+Download and show in folder	Download and show in folder
+Download from GitHub	Download from GitHub
+Download to the Downloads folder	Download to the Downloads folder
+Download update (v{ver})	Download update (v{ver})
+downloading WhatsTUI {ver}…	downloading WhatsTUI {ver}…
+downloading {name}…	downloading {name}…
+downloading {p}%	downloading {p}%
+Downloading…	Downloading…
+downloading…	downloading…
+Downloading… {p}%	Downloading… {p}%
+Draft: 	Draft: 
+Edit	Edit
+Edit (yours, for 15 minutes)	Edit (yours, for 15 minutes)
+Emoji by name	Emoji by name
+Emoji panel	Emoji panel
+Enter opens the link · Esc closes	Enter opens the link · Esc closes
+Enter saves · Esc cancels	Enter saves · Esc cancels
+Enter sends the message	Enter sends the message
+executable without a folder	executable without a folder
+favorite	favorite
+Favorites	Favorites
+Flags	Flags
+Food & drink	Food & drink
+Formatting	Formatting
+Forward	Forward
+Forward (or delete) the selected	Forward (or delete) the selected
+Forward messages to	Forward messages to
+Forward to the selected	Forward to the selected
+Forwarded	Forwarded
+Forwarded many times	Forwarded many times
+Friday	Friday
+From the list to the message	From the list to the message
+GIF · Space or click plays	GIF · Space or click plays
+Group	Group
+Group info	Group info
+Group video call	Group video call
+Group voice call	Group voice call
+Group · {n} {kind}	Group · {n} {kind}
+Groups	Groups
+Image	Image
+image	image
+Info only for your own sent messages	Info only for your own sent messages
+Install and restart (v{ver})	Install and restart (v{ver})
+Install mpv to play audio	Install mpv to play audio
+installed by the system: update through the package manager	installed by the system: update through the package manager
+installed via cargo: run cargo install --locked --git {REPO}	installed via cargo: run cargo install --locked --git {REPO}
+installed via nix: update through nix	installed via nix: update through nix
+installing WhatsTUI {ver}…	installing WhatsTUI {ver}…
+Installing…	Installing…
+installing…	installing…
+Interface language	Interface language
+Invalid QR	Invalid QR
+Italic	Italic
+Keyboard shortcuts	Keyboard shortcuts
+Language	Language
+Language changed. WhatsApp's texts (calls, previews) switch fully after a restart.	Language changed. WhatsApp's texts (calls, previews) switch fully after a restart.
+Leave archived	Leave archived
+Leave selection	Leave selection
+Loading the photo…	Loading the photo…
+Loading…	Loading…
+loading…	loading…
+Log out	Log out
+Log out? Enter confirms	Log out? Enter confirms
+Logged out on the phone. Generating a new QR…	Logged out on the phone. Generating a new QR…
+Logging out…	Logging out…
+Make the terminal bigger to show the QR (needs {total}×{rows}).	Make the terminal bigger to show the QR (needs {total}×{rows}).
+Mark as read	Mark as read
+Mark as read or unread	Mark as read or unread
+Mark as unread	Mark as unread
+member	member
+members	members
+Mention everyone in the group	Mention everyone in the group
+Message	Message
+Message copied	Message copied
+Message info	Message info
+Message info (yours)	Message info (yours)
+Message menu	Message menu
+Message yourself	Message yourself
+Messages	Messages
+Missed	Missed
+Monday	Monday
+Monospace	Monospace
+Move a word	Move a word
+Move between messages	Move between messages
+Move through the list	Move through the list
+Move, choose and close in menus	Move, choose and close in menus
+mpv didn't open the audio	mpv didn't open the audio
+Mute notifications	Mute notifications
+Mute or unmute	Mute or unmute
+Name	Name
+Name changed	Name changed
+Navigation	Navigation
+New line	New line
+Next / previous chat	Next / previous chat
+Next / previous unread chat	Next / previous unread chat
+No answer	No answer
+No archived chats	No archived chats
+No chats found	No chats found
+No chats yet	No chats yet
+No chats, contacts or messages found	No chats, contacts or messages found
+No emoji found	No emoji found
+No file chooser: install zenity, or paste with Ctrl+V.	No file chooser: install zenity, or paste with Ctrl+V.
+No profile photo	No profile photo
+No text to copy	No text to copy
+No unread chats	No unread chats
+Nothing found	Nothing found
+Nothing to paste.	Nothing to paste.
+Notifications	Notifications
+number.decimal_separator	.
+Objects	Objects
+Official WhatsApp account	Official WhatsApp account
+Oldest / newest loaded	Oldest / newest loaded
+Ongoing	Ongoing
+Only your own messages can be edited	Only your own messages can be edited
+Open 24 hours	Open 24 hours
+Open in Maps	Open in Maps
+Open now	Open now
+open outside	open outside
+Open outside the app	Open outside the app
+Open the chat	Open the chat
+Open the last video	Open the last video
+Open the photo, video, document or place, play the audio	Open the photo, video, document or place, play the audio
+open.call	Open
+open.menu	Open
+opens {when}at {time}	opens {when}at {time}
+p	p
+Paste image or files	Paste image or files
+pasted image: unreadable	pasted image: unreadable
+pasted image: {e}	pasted image: {e}
+Pasting needs {cmd}: install {package}.	Pasting needs {cmd}: install {package}.
+Pause notifications for…	Pause notifications for…
+Photo	Photo
+Photos & videos	Photos & videos
+Photos and videos	Photos and videos
+Pick a chat on the left	Pick a chat on the left
+Pick a message, from an empty box	Pick a message, from an empty box
+Picked message	Picked message
+Pin chat	Pin chat
+Pin or unpin	Pin or unpin
+Play or pause the last audio	Play or pause the last audio
+Play or stop the video	Play or stop the video
+Play videos in the app	Play videos in the app
+Played	Played
+Played by	Played by
+Profile	Profile
+Profile photo	Profile photo
+Profile photo changed	Profile photo changed
+Profile photo removed	Profile photo removed
+profile photo: {e}	profile photo: {e}
+q quits	q quits
+Quit	Quit
+Quote	Quote
+r restarts · q quits	r restarts · q quits
+React	React
+reaction	reaction
+reactions	reactions
+Read	Read
+Read by	Read by
+Read more	Read more
+Read receipts	Read receipts
+Rebuild it	Rebuild it
+Recent	Recent
+Recent chats	Recent chats
+release without a tag	release without a tag
+release without {name}	release without {name}
+Remove from Favorites	Remove from Favorites
+Remove photo	Remove photo
+Remove photo? Enter confirms	Remove photo? Enter confirms
+Remove the last attachment, from an empty box	Remove the last attachment, from an empty box
+Remove your photo	Remove your photo
+Reply	Reply
+Reply to the last one; again, to the one before	Reply to the last one; again, to the one before
+Restart into the installed version	Restart into the installed version
+Restart to update	Restart to update
+Results	Results
+Resume notifications	Resume notifications
+Saturday	Saturday
+Saved to {path}	Saved to {path}
+Scan with WhatsApp on your phone	Scan with WhatsApp on your phone
+Scroll the chat	Scroll the chat
+Search chats and messages	Search chats and messages
+Search emoji	Search emoji
+Search name or number	Search name or number
+Search or start a new chat	Search or start a new chat
+Searching…	Searching…
+second	second
+seconds	seconds
+Select and forward	Select and forward
+Select messages	Select messages
+Select or deselect the message	Select or deselect the message
+Select the chat, when forwarding	Select the chat, when forwarding
+Send	Send
+Settings	Settings
+Settings › Linked devices › Link a device	Settings › Linked devices › Link a device
+sha256 doesn't match ({got} ≠ {sum})	sha256 doesn't match ({got} ≠ {sum})
+show in folder	show in folder
+Show pictures in the list	Show pictures in the list
+Show the tray icon	Show the tray icon
+Sidebar	Sidebar
+Smileys & people	Smileys & people
+Space	Space
+Space / Enter	Space / Enter
+Space or click plays	Space or click plays
+Space stops · Esc closes	Space stops · Esc closes
+Start / end of the message	Start / end of the message
+Start a chat	Start a chat
+Sticker	Sticker
+Sticker to or from favorites	Sticker to or from favorites
+Still connecting; try again in a moment.	Still connecting; try again in a moment.
+Strikethrough	Strikethrough
+Sunday	Sunday
+Symbols	Symbols
+syncing {p}%	syncing {p}%
+System tray	System tray
+tar didn't extract the package	tar didn't extract the package
+The bridge stopped. Log at {path}	The bridge stopped. Log at {path}
+The original message isn't loaded	The original message isn't loaded
+This message can no longer be edited	This message can no longer be edited
+This message can't be forwarded	This message can't be forwarded
+This message has no text to copy	This message has no text to copy
+This number isn't on WhatsApp	This number isn't on WhatsApp
+This number isn't on WhatsApp.	This number isn't on WhatsApp.
+Thursday	Thursday
+To the list	To the list
+To the newest message	To the newest message
+Today	Today
+tomorrow 	tomorrow 
+Top / bottom of the list	Top / bottom of the list
+Travel & places	Travel & places
+Tuesday	Tuesday
+Type a message	Type a message
+Type a message (Tab)	Type a message (Tab)
+typing…	typing…
+Unarchive chat	Unarchive chat
+unavailable	unavailable
+unfavorite	unfavorite
+Unmute notifications	Unmute notifications
+Unpin chat	Unpin chat
+Unread	Unread
+Unread {unread}	Unread {unread}
+Until next week	Until next week
+Until tomorrow	Until tomorrow
+until tomorrow, {hhmm}	until tomorrow, {hhmm}
+until {date}, {hhmm}	until {date}, {hhmm}
+until {hhmm}	until {hhmm}
+until {time}	until {time}
+Update through nix	Update through nix
+Update via cargo	Update via cargo
+Update via package manager	Update via package manager
+Updates	Updates
+version {version}	version {version}
+Video	Video
+Video call	Video call
+Voice call	Voice call
+Wednesday	Wednesday
+WhatsTUI is up to date ({version})	WhatsTUI is up to date ({version})
+WhatsTUI {ver} available · download it from the account menu (Alt+S)	WhatsTUI {ver} available · download it from the account menu (Alt+S)
+WhatsTUI {ver} available · {how}	WhatsTUI {ver} available · {how}
+WhatsTUI {ver} downloaded · install it from the account menu (Alt+S)	WhatsTUI {ver} downloaded · install it from the account menu (Alt+S)
+WhatsTUI · 1 unread chat	WhatsTUI · 1 unread chat
+WhatsTUI · {n} unread chats	WhatsTUI · {n} unread chats
+whatstui: couldn't protect the account data: {e}	whatstui: couldn't protect the account data: {e}
+whatstui: couldn't restart: {e}	whatstui: couldn't restart: {e}
+Yesterday	Yesterday
+You	You
+You can only pin up to 3 chats	You can only pin up to 3 chats
+your about	your about
+Your about can't be empty.	Your about can't be empty.
+your name	your name
+Your name can't be empty.	Your name can't be empty.
+your photo	your photo
+{cmd} didn't respond	{cmd} didn't respond
+{cmd}: no output	{cmd}: no output
+{date} at {time}	{date} at {time}
+{dir} isn't writable: download the new version at {REPO}/releases	{dir} isn't writable: download the new version at {REPO}/releases
+{n} items selected	{n} items selected
+{n} messages copied	{n} messages copied
+{n} remaining	{n} remaining
+{n} selected	{n} selected
+{n} {kind}	{n} {kind}
+{PAUSED} Paused {time}	{PAUSED} Paused {time}
+{PAUSED} paused {time}	{PAUSED} paused {time}
+{phone} (you)	{phone} (you)
+{spinner} saving…	{spinner} saving…
+{who} is typing…	{who} is typing…
+↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back	↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back
+↑↓ move · Enter opens · / search · ? shortcuts	↑↓ move · Enter opens · / search · ? shortcuts
+↑↓ move · Enter selects · Esc closes	↑↓ move · Enter selects · Esc closes
+↻ install	↻ install
+↻ restart	↻ restart
+🎤 Audio	🎤 Audio
+🎥 Video	🎥 Video
+💟 Sticker	💟 Sticker
+📍 Live location	📍 Live location
+📍 Location	📍 Location
+📷 Photo	📷 Photo
+🚫 You deleted this message	🚫 You deleted this message

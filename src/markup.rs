@@ -207,7 +207,7 @@ pub fn mentions(text: &str, ms: &[Mention]) -> (String, Vec<(usize, usize, Strin
         // Portuguese, as WhatsApp shows it, a mention of nobody in particular.
         let all = c[i..].starts_with(&['@', 'a', 'l', 'l']) && c.get(i + 4).is_none_or(|&x| !word(x));
         if all && (i == 0 || !word(c[i - 1])) && ms.iter().any(|m| m.all) {
-            let shown = tr!("@all", "@todos");
+            let shown = tr!("@all");
             at.push((n, n + shown.len(), MENTION.to_string()));
             out.push_str(shown);
             n += shown.len();

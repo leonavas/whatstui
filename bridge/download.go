@@ -47,7 +47,7 @@ type Media struct {
 	File string `json:"file,omitempty"`
 }
 
-var unavailable = tr("Media unavailable", "Mídia indisponível")
+var unavailable = tr("Media unavailable")
 
 // mediaOf finds the downloadable part of a message: what it is, and a
 // message with only that part, to keep for downloading it later.

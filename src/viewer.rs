@@ -54,10 +54,10 @@ pub struct View {
 /// The top bar's keys, as slick's viewer has them.
 fn hints() -> [(&'static str, &'static str); 4] {
     [
-        ("b", tr!("download", "baixar")),
-        ("p", tr!("show in folder", "mostrar na pasta")),
-        ("o", tr!("open outside", "abrir fora")),
-        ("Esc", tr!("close", "fecha")),
+        ("b", tr!("download")),
+        ("p", tr!("show in folder")),
+        ("o", tr!("open outside")),
+        ("Esc", tr!("close")),
     ]
 }
 
@@ -166,7 +166,7 @@ impl App {
             self.cmd(json!({"c": "download", "chat": chat, "id": id}));
         }
         self.save_when_ready = Some((chat, id, reveal));
-        self.note(tr!("Downloading…", "Baixando…"));
+        self.note(tr!("Downloading…"));
     }
 
     /// Copies the message's file to the downloads folder, named as WhatsApp
@@ -180,20 +180,20 @@ impl App {
                 let Some(file) = self.media_file(chat, id) else { return };
                 let Some(m) = self.msgs.get(chat).and_then(|l| l.iter().find(|m| m.id == id)) else { return };
                 let kind = match m.media.as_ref().map(|md| md.kind.as_str()) {
-                    Some("video") => "Video",
-                    Some("sticker") => "Sticker",
-                    Some("audio") => "Audio",
-                    Some("document") => "Document",
-                    _ => "Image",
+                    Some("video") => tr!("Video"),
+                    Some("sticker") => tr!("Sticker"),
+                    Some("audio") => tr!("Audio"),
+                    Some("document") => tr!("Document"),
+                    _ => tr!("Image"),
                 };
                 let ext = std::path::Path::new(&file).extension().and_then(|e| e.to_str()).unwrap_or("bin").to_string();
-                let name = format!("WhatsApp {kind} {}", local(m.ts).format("%Y-%m-%d at %H.%M.%S"));
+                let name = format!("WhatsApp {kind} {}", local(m.ts).format(tr!("filename.datetime")));
                 match save_copy(&file, &name, &ext) {
                     Ok(p) => {
                         self.saved.insert(key, p.clone());
                         p
                     }
-                    Err(e) => return self.note(tr!(format!("couldn't save: {e}"), format!("não salvou: {e}"))),
+                    Err(e) => return self.note(tr!("couldn't save: {e}", e = e)),
                 }
             }
         };
@@ -202,7 +202,7 @@ impl App {
                 crate::links::open(&dir.to_string_lossy());
             }
         }
-        self.note(tr!(format!("Saved to {}", pretty(&path)), format!("Salvo em {}", pretty(&path))));
+        self.note(tr!("Saved to {path}", path =  pretty(&path)));
     }
 
     /// Right after a draw that left the video's cells blank: mpv takes them.
@@ -223,7 +223,7 @@ impl App {
                         return crate::links::open(&path);
                     }
                     Err(e) => {
-                        self.note(tr!(format!("couldn't play the video: {e}"), format!("não tocou o vídeo: {e}")));
+                        self.note(tr!("couldn't play the video: {e}", e = e));
                         State::Idle
                     }
                 }
@@ -313,7 +313,7 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
     // The top bar: who sent it and when on the left, the keys on the right.
     let bar = Rect { height: 2.min(area.height), ..area };
     // A sticker's favorite hint first, once the bridge has said which.
-    let fav = fav.map(|on| ("f", if on { tr!("unfavorite", "desfavoritar") } else { tr!("favorite", "favoritar") }));
+    let fav = fav.map(|on| ("f", if on { tr!("unfavorite") } else { tr!("favorite") }));
     let hints: Vec<(&str, &str)> = fav.into_iter().chain(hints()).collect();
     let hint_w = |(k, l): (&str, &str)| (k.width() + 3 + l.width()) as u16;
     let mut x = area.right().saturating_sub(2 + hints.iter().map(|&h| hint_w(h) + 3).sum::<u16>() - 3);
@@ -345,16 +345,13 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
         chat.clone()
     };
     let name = match () {
-        _ if m.from_me => tr!("You", "Você").to_string(),
+        _ if m.from_me => tr!("You").to_string(),
         _ if group && !m.sender_name.is_empty() => display_name(&m.sender_name, &m.sender),
         _ if group => phone(&m.sender),
         _ => display_name(&app.name_of(&chat).unwrap_or_else(|| m.sender_name.clone()), &chat),
     };
     let t = local(m.ts);
-    let mut when = tr!(
-        format!("{} at {}", capital(&day_label(t)), t.format("%H:%M")),
-        format!("{} às {}", capital(&day_label(t)), t.format("%H:%M")),
-    );
+    let mut when = tr!("{date} at {time}", date =  capital(&day_label(t)), time =  t.format("%H:%M"));
     if group {
         if let Some(g) = app.name_of(&chat) {
             when = format!("{when} · {g}");
@@ -386,14 +383,14 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
     }
     let status = match app.notice.as_ref() {
         // Red for what went wrong; a save is good news.
-        Some((n, _)) if ["Salvo", "Baixando", "Saved", "Downloading"].iter().any(|w| n.starts_with(w)) => Span::styled(n.clone(), Style::new().fg(crate::ui::green())),
+        Some((n, _)) if crate::i18n::starts("Saved to {path}", n) || crate::i18n::starts("Downloading…", n) => Span::styled(n.clone(), Style::new().fg(crate::ui::green())),
         Some((n, _)) => Span::styled(n.clone(), Style::new().fg(crate::theme::red())),
         None => Span::styled(
             match state {
-                State::Loading => tr!("Downloading…", "Baixando…").to_string(),
-                State::Starting | State::Playing => tr!("Space stops · Esc closes", "Espaço para · Esc fecha").into(),
-                State::Idle if video && gif => tr!("GIF · Space or click plays", "GIF · Espaço ou clique toca").into(),
-                State::Idle if video => format!("{} · {}", crate::media::clock(md.seconds), tr!("Space or click plays", "Espaço ou clique toca")),
+                State::Loading => tr!("Downloading…").to_string(),
+                State::Starting | State::Playing => tr!("Space stops · Esc closes").into(),
+                State::Idle if video && gif => tr!("GIF · Space or click plays").into(),
+                State::Idle if video => format!("{} · {}", crate::media::clock(md.seconds), tr!("Space or click plays")),
                 State::Idle => String::new(),
             },
             Style::new().fg(crate::theme::meta_in()),

@@ -44,8 +44,6 @@ const REVOKE_SECS: i64 = 60 * 3600;
 
 /// What the bridge writes for a deleted or edited message.
 const REVOKED: &str = "🚫 ";
-const REVOKED_MINE: &str = "🚫 Você apagou esta mensagem";
-const REVOKED_MINE_EN: &str = "🚫 You deleted this message";
 /// The edited mark, as the bridge writes it in Portuguese; `EDITED_EN` in
 /// English. Messages kept from either language carry either one.
 pub(crate) const EDITED: &str = " (editada)";
@@ -53,12 +51,23 @@ pub(crate) const EDITED_EN: &str = " (edited)";
 
 /// The text without its edited mark, in either language.
 pub(crate) fn unedited(t: &str) -> &str {
-    t.strip_suffix(EDITED).or_else(|| t.strip_suffix(EDITED_EN)).unwrap_or(t)
+    let mut text = t;
+    for mark in [EDITED, EDITED_EN] {
+        if let Some(rest) = text.strip_suffix(mark) {
+            text = rest;
+        }
+    }
+    for mark in crate::i18n::translations(" (edited)") {
+        if let Some(rest) = text.strip_suffix(mark) {
+            text = rest;
+        }
+    }
+    text
 }
 
 /// The edited mark in the language in use.
 pub(crate) fn edited_mark() -> &'static str {
-    tr!(EDITED_EN, EDITED)
+    tr!(" (edited)")
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -247,11 +256,13 @@ fn revoked(m: &Msg) -> bool {
 
 /// What the bridge writes for a message whose content it didn't keep (a
 /// contact, a place, a poll, media from before the keys were kept), in
-/// either language.
-const LABELS: [&str; 14] = [
-    "📷 Foto", "🎥 Vídeo", "🎤 Áudio", "📄 ", "💟 Figurinha", "👤 ", "📍 Localização", "📊 ",
-    "📷 Photo", "🎥 Video", "🎤 Audio", "💟 Sticker", "📍 Location", "📍 Live location",
-];
+/// any language; the icon-only ones read the same everywhere.
+const LABELS: [&str; 6] = ["📷 Photo", "🎥 Video", "🎤 Audio", "💟 Sticker", "📍 Location", "📍 Live location"];
+
+fn is_label(text: &str) -> bool {
+    ["📄 ", "👤 ", "📊 "].iter().any(|prefix| text.starts_with(prefix))
+        || LABELS.iter().any(|key| crate::i18n::strip(key, text).is_some())
+}
 
 /// Whether it can be forwarded: not deleted nor a business's card, its
 /// media with keys (ours once uploaded), its content kept.
@@ -261,7 +272,7 @@ pub(crate) fn forwardable(m: &Msg) -> bool {
     }
     match &m.media {
         Some(_) => !m.unavailable && !(m.from_me && m.status == 0),
-        None => !m.text.trim().is_empty() && !LABELS.iter().any(|l| m.text.starts_with(l)),
+        None => !m.text.trim().is_empty() && !is_label(&m.text),
     }
 }
 
@@ -277,23 +288,23 @@ pub(crate) fn plain(m: &Msg) -> String {
 
 fn label(a: Act) -> (&'static str, &'static str) {
     match a {
-        Act::Reply => (REPLY, tr!("Reply", "Responder")),
-        Act::Copy => (COPY, tr!("Copy", "Copiar")),
-        Act::Edit => (EDIT, tr!("Edit", "Editar")),
-        Act::React => (SMILEY, tr!("React", "Reagir")),
-        Act::Forward => (crate::forward::ICON, tr!("Forward", "Encaminhar")),
-        Act::Maps => (MAP_PIN, tr!("Open in Maps", "Abrir no Maps")),
-        Act::Info => (INFO, tr!("Message info", "Dados da mensagem")),
-        Act::Delete => (TRASH, tr!("Delete", "Apagar")),
+        Act::Reply => (REPLY, tr!("Reply")),
+        Act::Copy => (COPY, tr!("Copy")),
+        Act::Edit => (EDIT, tr!("Edit")),
+        Act::React => (SMILEY, tr!("React")),
+        Act::Forward => (crate::forward::ICON, tr!("Forward")),
+        Act::Maps => (MAP_PIN, tr!("Open in Maps")),
+        Act::Info => (INFO, tr!("Message info")),
+        Act::Delete => (TRASH, tr!("Delete")),
         Act::Sep => ("", ""),
     }
 }
 
 fn choice_label(c: Choice) -> &'static str {
     match c {
-        Choice::Cancel => tr!("Cancel", "Cancelar"),
-        Choice::Me => tr!("Delete for me", "Apagar para mim"),
-        Choice::Everyone => tr!("Delete for everyone", "Apagar para todos"),
+        Choice::Cancel => tr!("Cancel"),
+        Choice::Me => tr!("Delete for me"),
+        Choice::Everyone => tr!("Delete for everyone"),
     }
 }
 
@@ -407,7 +418,7 @@ impl App {
             Act::Copy => {
                 let text = self.find_msg(&p.chat, &p.id).map(plain).unwrap_or_default();
                 copy(&text);
-                self.note(tr!("Message copied", "Mensagem copiada"));
+                self.note(tr!("Message copied"));
             }
             Act::Edit => self.start_edit(&p.chat, &p.id),
             Act::Maps => {
@@ -480,7 +491,7 @@ impl App {
     fn start_edit(&mut self, chat: &str, id: &str) {
         let Some(m) = self.find_msg(chat, id).cloned() else { return };
         if !self.editable(chat, &m) {
-            return self.note(tr!("This message can no longer be edited", "Essa mensagem não pode mais ser editada"));
+            return self.note(tr!("This message can no longer be edited"));
         }
         self.cancel_edit();
         self.msg_menu.pick = None;
@@ -508,12 +519,12 @@ impl App {
             return self.cancel_edit();
         }
         if self.phase != Phase::Ready {
-            return self.note(tr!("Still connecting; try again in a moment.", "Ainda conectando; tente de novo em instantes."));
+            return self.note(tr!("Still connecting; try again in a moment."));
         }
         let ok = self.find_msg(&chat, &id).cloned().is_some_and(|m| self.editable(&chat, &m));
         if !ok {
             self.cancel_edit();
-            return self.note(tr!("This message can no longer be edited", "Essa mensagem não pode mais ser editada"));
+            return self.note(tr!("This message can no longer be edited"));
         }
         if let Some(m) = self.msgs.get_mut(&chat).and_then(|l| l.iter_mut().find(|m| m.id == id)) {
             m.text = format!("{text}{}", edited_mark());
@@ -644,22 +655,22 @@ impl App {
                 }
             }
             PickKey::Reply if acts.contains(&Act::Reply) => self.msg_act(popup(Act::Reply), Act::Reply),
-            PickKey::Reply => self.note(tr!("Can't reply to this message", "Não dá para responder a essa mensagem")),
+            PickKey::Reply => self.note(tr!("Can't reply to this message")),
             PickKey::Copy if acts.contains(&Act::Copy) => self.msg_act(popup(Act::Copy), Act::Copy),
-            PickKey::Copy => self.note(tr!("This message has no text to copy", "Essa mensagem não tem texto para copiar")),
+            PickKey::Copy => self.note(tr!("This message has no text to copy")),
             PickKey::Info if acts.contains(&Act::Info) => self.msg_act(popup(Act::Info), Act::Info),
-            PickKey::Info => self.note(tr!("Info only for your own sent messages", "Dados só das suas mensagens enviadas")),
+            PickKey::Info => self.note(tr!("Info only for your own sent messages")),
             PickKey::Edit if !self.find_msg(&chat, &id).is_some_and(|m| m.from_me) => {
-                self.note(tr!("Only your own messages can be edited", "Só dá para editar as suas mensagens"));
+                self.note(tr!("Only your own messages can be edited"));
             }
             PickKey::Edit => self.start_edit(&chat, &id),
             PickKey::React if acts.contains(&Act::React) => self.msg_act(popup(Act::React), Act::React),
-            PickKey::React => self.note(tr!("Can't react to this message", "Não dá para reagir a essa mensagem")),
+            PickKey::React => self.note(tr!("Can't react to this message")),
             PickKey::Forward if acts.contains(&Act::Forward) => {
                 self.msg_act(popup(Act::Forward), Act::Forward);
                 self.open_forward();
             }
-            PickKey::Forward => self.note(tr!("This message can't be forwarded", "Essa mensagem não pode ser encaminhada")),
+            PickKey::Forward => self.note(tr!("This message can't be forwarded")),
             PickKey::Delete => {
                 self.msg_act(popup(Act::Delete), Act::Delete);
                 self.ask_delete();
@@ -684,7 +695,7 @@ impl App {
             Choice::Everyone => true,
         };
         if everyone && self.phase != Phase::Ready {
-            return self.note(tr!("Still connecting; try again in a moment.", "Ainda conectando; tente de novo em instantes."));
+            return self.note(tr!("Still connecting; try again in a moment."));
         }
         let Some(s) = self.msg_menu.select.take() else { return };
         if self.msg_menu.editing.as_ref().is_some_and(|e| s.ids.contains(&e.id)) {
@@ -693,7 +704,7 @@ impl App {
         if everyone {
             if let Some(list) = self.msgs.get_mut(&s.chat) {
                 for m in list.iter_mut().filter(|m| s.ids.contains(&m.id)) {
-                    m.text = tr!(REVOKED_MINE_EN, REVOKED_MINE).into();
+                    m.text = tr!("🚫 You deleted this message").into();
                     m.media = None;
                     m.card = None;
                     m.reactions.clear();
@@ -1001,10 +1012,10 @@ pub fn draw_select_bar(f: &mut Frame, app: &mut App, area: Rect) {
     let forward = app.msg_menu.select.as_ref().is_some_and(|s| s.forward);
     let bg = Style::new().bg(crate::theme::day_pill());
     let count = match n {
-        1 => tr!("1 selected", "1 selecionada").to_string(),
-        0 if forward => tr!("Select messages", "Selecionar mensagens").to_string(),
-        _ if forward => tr!(format!("{n} items selected"), format!("{n} itens selecionados")),
-        _ => tr!(format!("{n} selected"), format!("{n} selecionadas")),
+        1 => tr!("1 selected").to_string(),
+        0 if forward => tr!("Select messages").to_string(),
+        _ if forward => tr!("{n} items selected", n = n),
+        _ => tr!("{n} selected", n = n),
     };
     let trash = if n > 0 { bg.fg(crate::theme::text()) } else { bg.fg(crate::theme::meta_in()) };
     let w = area.width as usize;
@@ -1032,7 +1043,7 @@ pub fn draw_select_bar(f: &mut Frame, app: &mut App, area: Rect) {
 pub fn draw_edit_strip(f: &mut Frame, app: &mut App, area: Rect) {
     let Some(e) = app.msg_menu.editing.as_ref() else { return };
     let w = area.width as usize;
-    let title = tr!(format!("   {EDIT}  Edit message"), format!("   {EDIT}  Editar mensagem"));
+    let title = tr!("   {EDIT}  Edit message", EDIT = EDIT);
     let first = e.original.lines().next().unwrap_or("").to_string();
     let lines = vec![
         Line::from(vec![
@@ -1054,7 +1065,7 @@ fn reply_view(app: &App, width: usize) -> Option<(String, Color, Vec<String>)> {
         return None;
     }
     let m = app.reply_msg()?;
-    let who = if m.from_me { tr!("You", "Você").to_string() } else { display_name(&m.sender_name, &m.sender) };
+    let who = if m.from_me { tr!("You").to_string() } else { display_name(&m.sender_name, &m.sender) };
     let text = unedited(&m.text);
     let (text, _) = crate::markup::mentions(text, &m.mentions);
     let mut lines = wrap(&text, width.max(1));
@@ -1183,8 +1194,8 @@ fn draw_dialog(f: &mut Frame, app: &mut App) {
     let n = app.msg_menu.select.as_ref().map_or(0, |s| s.ids.len());
     let choices = app.choices();
     let title = match n {
-        1 => tr!("Delete message?", "Deseja apagar a mensagem?").to_string(),
-        _ => tr!(format!("Delete {n} messages?"), format!("Deseja apagar {n} mensagens?")),
+        1 => tr!("Delete message?").to_string(),
+        _ => tr!("Delete {n} messages?", n = n),
     };
     let btn_w = |c: Choice| choice_label(c).width() + 4;
     let row_w: usize = choices.iter().map(|c| btn_w(*c) + 2).sum::<usize>();

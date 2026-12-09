@@ -93,7 +93,7 @@ fn main() {
     }
     if let Err(e) = bridge::migrate() {
         // Before `i18n::init` (the config isn't read yet): English.
-        eprintln!("{}", tr!(format!("whatstui: couldn't protect the account data: {e}"), format!("whatstui: não protegeu os dados da conta: {e}")));
+        eprintln!("{}", tr!("whatstui: couldn't protect the account data: {e}", e = e));
         std::process::exit(1);
     }
     i18n::init();
@@ -244,6 +244,6 @@ fn main() {
         drop(app);
         drop(term);
         let e = update::restart();
-        eprintln!("{}", tr!(format!("whatstui: couldn't restart: {e}"), format!("whatstui: não reiniciou: {e}")));
+        eprintln!("{}", tr!("whatstui: couldn't restart: {e}", e = e));
     }
 }

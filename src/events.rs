@@ -233,7 +233,7 @@ impl App {
         let until = until.filter(|t| *t > chrono::Local::now().timestamp());
         self.events.paused = until;
         if let Err(e) = save_pause(until) {
-            self.note(tr!(format!("couldn't save the pause: {e}"), format!("não salvou a pausa: {e}")));
+            self.note(tr!("couldn't save the pause: {e}", e = e));
         }
     }
 
