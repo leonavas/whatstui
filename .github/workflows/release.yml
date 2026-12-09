@@ -52,6 +52,7 @@ jobs:
           name="whatstui-${version}-${{ matrix.target }}.tar.gz"
           mkdir pkg
           cp target/release/whatstui assets/whatstui.desktop assets/whatstui.svg assets/whatstui-256.png pkg/
+          cp -r assets/icons pkg/
           tar -czf "$name" -C pkg .
           sha256sum "$name" > "$name.sha256"
           echo "ASSET=$name" >> "$GITHUB_ENV"

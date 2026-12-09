@@ -316,6 +316,10 @@ fn desktop(pkg: &Path) {
     ];
     for (from, to) in files {
         let from = pkg.join(from);
+        // Omarchy's themed drawing, linked there by omarchy-theme-set-icons; a copy would write through it.
+        if to.is_symlink() {
+            continue;
+        }
         if from.exists() {
             if let Some(d) = to.parent() {
                 let _ = std::fs::create_dir_all(d);
@@ -323,6 +327,31 @@ fn desktop(pkg: &Path) {
             let _ = std::fs::copy(from, to);
         }
     }
+    omarchy_icons(pkg, &icons.join("scalable/apps").join(format!("{NAME}.svg")));
+}
+
+fn omarchy_icons(pkg: &Path, svg: &Path) {
+    let Ok(sets) = std::fs::read_dir(pkg.join("icons")) else { return };
+    let user = home().join(".config/omarchy/icons");
+    if !home().join(".config/omarchy").is_dir() {
+        return;
+    }
+    for set in sets.flatten() {
+        let from = set.path().join(format!("{NAME}.svg.tpl"));
+        if from.exists() {
+            let dir = user.join(set.file_name());
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::copy(&from, dir.join(format!("{NAME}.svg.tpl")));
+        }
+    }
+    // A plain file there keeps Omarchy from linking its drawing.
+    if !svg.is_symlink() {
+        let _ = std::fs::remove_file(svg);
+    }
+    let _ = std::process::Command::new("omarchy-theme-set-icons")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status();
 }
 
 /// At start-up and every `EVERY` after, while `auto_update` isn't `false`

@@ -6,7 +6,7 @@ use crate::app::{App, Phase};
 use crate::bridge::Profile;
 use crate::config::{self, Opt};
 use crate::update::{Note, State};
-use crate::ui::{avatar_cells, dim, CAP_L, CAP_R, draw_avatar, phone, truncate, wrap, wrap_indexed, green};
+use crate::ui::{avatar_cells, dim, CAP_L, CAP_R, draw_avatar, phone, truncate, wrap, wrap_indexed, green, logo_lines};
 use chrono::{Datelike, Days, Local, TimeZone};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Margin, Position, Rect};
@@ -24,6 +24,7 @@ const MENU_W: u16 = 40;
 /// Rows the button takes at the foot of the sidebar, its top line included.
 pub const BUTTON_H: u16 = 3;
 const REPO: &str = "github.com/leonavas/whatstui";
+
 
 fn version() -> String {
     format!("WhatsTUI v{}", env!("CARGO_PKG_VERSION"))
@@ -1146,18 +1147,21 @@ fn draw_settings(f: &mut Frame, app: &mut App) {
 /// "Sobre o WhatsTUI": the name, the version and where the code is.
 fn draw_about(f: &mut Frame, app: &mut App) {
     let hint = tr!("Enter opens the link · Esc closes", "Enter abre o link · Esc fecha");
-    let lines = vec![
-        Line::default(),
+    let mut lines: Vec<Line> = vec![Line::default()];
+    lines.extend(logo_lines());
+    lines.push(Line::default());
+    let link_row = lines.len() as u16 + 3;
+    lines.extend([
         Line::from("WhatsTUI").style(Style::new().fg(green()).bold()),
         Line::from(tr!(format!("version {}", env!("CARGO_PKG_VERSION")), format!("versão {}", env!("CARGO_PKG_VERSION")))).style(dim()),
         Line::default(),
         Line::from(REPO).style(Style::new().fg(crate::theme::link_in()).underlined()),
         Line::default(),
         Line::from(hint).style(dim()),
-    ];
+    ]);
     let w = REPO.width().max(hint.width()) as u16 + 8;
     let (_, inner) = dialog(f, app, w, lines.len() as u16 + 2, "");
-    let link_y = inner.y + 4;
+    let link_y = inner.y + link_row;
     f.render_widget(Paragraph::new(lines).centered(), inner);
     let lw = REPO.width() as u16;
     let link = Rect::new(inner.x + (inner.width / 2).saturating_sub(lw / 2), link_y, lw, 1).intersection(inner);

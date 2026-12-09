@@ -84,6 +84,9 @@ cargo build --release
 
 `assets/` has the icon and a desktop entry (`whatstui.desktop`, which
 opens it in a terminal with the window class `org.omarchy.whatstui`).
+`assets/icons/<set>/whatstui.svg.tpl` are the Omarchy icon set templates
+(Papercraft and Arcade): on Omarchy, install.sh copies them to
+`~/.config/omarchy/icons/<set>/`, so the launcher icon follows the theme.
 
 ## Link your phone
 

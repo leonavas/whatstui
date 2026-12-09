@@ -555,6 +555,50 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     }
 }
 
+const LOGO: [&str; 22] = [
+    "........######........",
+    "......##########......",
+    "....####......####....",
+    "...###..........###...",
+    "..###............###..",
+    "..##..............##..",
+    ".##...##...........##.",
+    ".##...###..........##.",
+    ".##...###...........##",
+    "##....###...........##",
+    "##....###...........##",
+    "##.....##...........##",
+    "##......##...##.....##",
+    ".##.....########...###",
+    ".##.......######...##.",
+    ".##........#####...##.",
+    "..##..............##..",
+    ".##..............###..",
+    ".##..#..........###...",
+    ".########....#####....",
+    ".###############......",
+    "##.......####.........",
+];
+
+/// In braille, 2 by 4 logo pixels per cell, so the pixels stay square.
+pub(crate) fn logo_lines() -> Vec<Line<'static>> {
+    const DOTS: [(usize, usize, u32); 8] = [(0, 0, 0x01), (0, 1, 0x02), (0, 2, 0x04), (1, 0, 0x08), (1, 1, 0x10), (1, 2, 0x20), (0, 3, 0x40), (1, 3, 0x80)];
+    let on = |x: usize, y: usize| LOGO.get(y).and_then(|r| r.as_bytes().get(x)) == Some(&b'#');
+    (0..LOGO.len())
+        .step_by(4)
+        .map(|y| {
+            let s: String = (0..LOGO[0].len())
+                .step_by(2)
+                .map(|x| {
+                    let bits = DOTS.iter().filter(|(dx, dy, _)| on(x + dx, y + dy)).map(|(_, _, b)| b).sum::<u32>();
+                    char::from_u32(0x2800 + bits).unwrap_or(' ')
+                })
+                .collect();
+            Line::from(s).style(Style::new().fg(green()))
+        })
+        .collect()
+}
+
 fn center(f: &mut Frame, area: Rect, lines: Vec<Line>) {
     let h = lines.len() as u16;
     let y = area.y + area.height.saturating_sub(h) / 2;
@@ -1175,16 +1219,17 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
         app.input_area = Rect::default();
         app.attach_btn = Rect::default();
         app.emoji_btn = Rect::default();
-        return center(
-            f,
-            area,
-            vec![
-                Line::from("WhatsTUI").fg(green()).bold(),
-                Line::default(),
-                Line::from(tr!("Pick a chat on the left", "Escolha uma conversa à esquerda")).style(dim()),
-                Line::from(tr!("↑↓ move · Enter opens · / search · ? shortcuts", "↑↓ navega · Enter abre · / busca · ? atalhos")).style(dim()),
-            ],
-        );
+        let mut lines = vec![
+            Line::from("WhatsTUI").fg(green()).bold(),
+            Line::default(),
+            Line::from(tr!("Pick a chat on the left", "Escolha uma conversa à esquerda")).style(dim()),
+            Line::from(tr!("↑↓ move · Enter opens · / search · ? shortcuts", "↑↓ navega · Enter abre · / busca · ? atalhos")).style(dim()),
+        ];
+        let logo = logo_lines();
+        if area.height as usize >= lines.len() + logo.len() + 4 {
+            lines.splice(0..0, logo.into_iter().chain([Line::default()]));
+        }
+        return center(f, area, lines);
     };
     let chat = app.chat(&jid).cloned();
     let group = jid.ends_with("@g.us");

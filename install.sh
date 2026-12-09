@@ -96,8 +96,20 @@ main() {
     # The launcher entry and its icon.
     mkdir -p "$share/applications" "$share/icons/hicolor/scalable/apps" "$share/icons/hicolor/256x256/apps"
     cp "$tmp/pkg/whatstui.desktop" "$share/applications/"
-    cp "$tmp/pkg/whatstui.svg" "$share/icons/hicolor/scalable/apps/"
     cp "$tmp/pkg/whatstui-256.png" "$share/icons/hicolor/256x256/apps/whatstui.png"
+    svg="$share/icons/hicolor/scalable/apps/whatstui.svg"
+    if has omarchy-theme-set-icons && [ -d "$tmp/pkg/icons" ]; then
+        # Omarchy links its themed drawing here only when nothing else is.
+        [ -L "$svg" ] || rm -f "$svg"
+        for set in "$tmp/pkg/icons"/*/; do
+            set=$(basename "$set")
+            mkdir -p "$HOME/.config/omarchy/icons/$set"
+            cp "$tmp/pkg/icons/$set/whatstui.svg.tpl" "$HOME/.config/omarchy/icons/$set/"
+        done
+        omarchy-theme-set-icons >/dev/null 2>&1 || true
+    else
+        cp "$tmp/pkg/whatstui.svg" "$svg"
+    fi
     has update-desktop-database && update-desktop-database "$share/applications" >/dev/null 2>&1 || true
     has gtk-update-icon-cache && gtk-update-icon-cache -q "$share/icons/hicolor" >/dev/null 2>&1 || true
 
