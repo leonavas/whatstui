@@ -127,7 +127,7 @@ The first start shows a QR code: scan it in WhatsApp on your phone, under
 | `↑` in an empty message box, or in a chat where only admins write | pick a message, starting from the newest; the message box shows what the picked one takes |
 | `↑` `↓` / `k` `j` on a picked message | move to the one before or after (the conversation scrolls to keep it on screen; `↓` past the newest goes back to the box) |
 | `g` `G` / `Home` `End` on a picked message | to the oldest or newest loaded |
-| `Enter`, `Alt+R`, `Ctrl+C`, `i`, `E`, `R`, `F`, `Del`, `m` on a picked message | open its photo, video, document (in its app) or place (in Maps) or play its audio, reply, copy, its info (yours), edit it (yours, within 15 minutes; `Esc` gives up), react, forward, delete, its menu |
+| `Enter`, `Alt+R`, `Ctrl+C`, `i`, `E`, `R`, `F`, `b`, `s`, `Del`, `m` on a picked message | open its photo, video, document (in its app) or place (in Maps) or play its audio, reply, copy, its info (yours), edit it (yours, within 15 minutes; `Esc` gives up), react, forward, save its file to your downloads folder, save it where you choose, delete, its menu |
 | `Esc` / `Tab` on a picked message | back to the message box / to the chat list |
 | `Alt+R` | reply to the chat's last message; again, to the one before (`Esc` gives up) |
 | `Ctrl+B` / `Ctrl+I` | bold / italic (`Alt+B` / `Alt+I` where the terminal keeps them) |
@@ -135,7 +135,9 @@ The first start shows a QR code: scan it in WhatsApp on your phone, under
 | `Ctrl+Shift+9` | make the line a quote, or not |
 | `:` | emoji by name |
 | `@` in a group | mention someone, or **todos** for everyone (`↑` `↓` pick, `Enter` or `Tab` take it) |
-| `Alt+E` / `Alt+A` | the emoji panel / attach files |
+| `Alt+E` | the emoji panel |
+| `Alt+F` | attach files: straight to the file chooser |
+| `Alt+A` | the clip's menu: attach a document, photos and videos, or audio |
 | `Ctrl+V` | paste a picture or files |
 | `Alt+S` / `,` | your account: pause notifications, profile, settings, shortcuts, disconnect |
 | `Ctrl+/` / `?` | the keyboard shortcuts (`?` from the chat list) |
@@ -156,7 +158,9 @@ list; right-click a chat (or click the chevron by its time) for its menu.
 
 Hovering a message shows a chevron in its corner (a right-click, or `m` on
 a picked message, does the same) with its menu: **Responder**, **Copiar**, **Editar** (yours, for 15
-minutes), **Reagir**, **Abrir no Maps** (a shared place), **Dados da mensagem**
+minutes), **Reagir**, **Baixar** and **Salvar como…** (a photo, video, audio,
+document or sticker: to your downloads folder, or where the file chooser says,
+downloaded from WhatsApp first if it has to be), **Abrir no Maps** (a shared place), **Dados da mensagem**
 (yours: when it was delivered, read and played; in a group, by whom, and how
 many it hasn't reached yet) and **Apagar**. Responder shows the message over the
 message box, with ✕ to give up; what's sent next goes as its reply. Apagar puts a checkbox by each message to pick

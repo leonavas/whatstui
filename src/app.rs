@@ -278,10 +278,8 @@ pub struct App {
     fetched: HashSet<(String, String)>,
     /// A photo or video opened outside the app once it's downloaded.
     pub(crate) open_when_ready: Option<(String, String)>,
-    /// Downloading to save to the downloads folder; true to show it there after.
-    pub(crate) save_when_ready: Option<(String, String, bool)>,
-    /// Where each message's media was saved, by (chat, id).
-    pub(crate) saved: HashMap<(String, String), std::path::PathBuf>,
+    /// Messages' files being saved, and where they went.
+    pub(crate) saves: crate::save::Saves,
     /// Real pictures (kitty, sixel, iTerm2); None in terminals without them.
     pub picker: Option<Picker>,
     pub avatars: HashMap<String, Avatar>,
@@ -393,8 +391,7 @@ impl App {
             pictures: HashMap::new(),
             fetched: HashSet::new(),
             open_when_ready: None,
-            save_when_ready: None,
-            saved: HashMap::new(),
+            saves: Default::default(),
             picker,
             avatars: HashMap::new(),
             protocols: HashMap::new(),
@@ -753,6 +750,7 @@ impl App {
             Ev::Remote(cmd) => self.on_remote(cmd),
             Ev::Update(note) => self.on_update(note),
             Ev::MyPhoto(res) => self.on_my_photo(res),
+            Ev::Saved(s) => self.on_saved(s),
             Ev::Term(TermEvent::FocusGained) => {
                 self.recheck_cell = true;
                 self.set_focused(true)
@@ -1067,14 +1065,7 @@ impl App {
                 self.note(error);
             }
         }
-        if let Some((_, _, reveal)) = self.save_when_ready.clone().filter(|(c, i, _)| c == chat && i == id) {
-            self.save_when_ready = None;
-            if error.is_empty() {
-                self.save_media(chat, id, reveal);
-            } else {
-                self.note(error);
-            }
-        }
+        self.save_arrived(chat, id, error);
         self.viewer_media(chat, id, error);
     }
 
@@ -1851,5 +1842,129 @@ mod tests {
         app.scroll = 40;
         press(&mut app, KeyCode::End, KeyModifiers::CONTROL);
         assert_eq!(app.scroll, 0);
+    }
+
+    /// "a" open with a document in it, picked; its saves go to `dir`.
+    fn with_document(dir: &std::path::Path) -> (App, std::sync::mpsc::Receiver<Ev>) {
+        let mut app = opened();
+        let (tx, rx) = std::sync::mpsc::channel();
+        app.tx = tx;
+        app.saves = crate::save::Saves::into_dir(dir);
+        let doc = json!({"text": "📄 report.pdf", "media": {"kind": "document", "mime": "application/pdf", "name": "report.pdf"}});
+        app.msgs.get_mut("a").unwrap().push(msg("a", "doc", 4, doc));
+        plain(&mut app, KeyCode::Up);
+        assert_eq!(app.picked(), Some(("a".into(), "doc".into())));
+        (app, rx)
+    }
+
+    fn next(app: &mut App, rx: &std::sync::mpsc::Receiver<Ev>) {
+        let ev = rx.recv_timeout(Duration::from_secs(10)).expect("an event");
+        app.on(ev);
+    }
+
+    #[test]
+    fn b_downloads_then_saves_a_document() {
+        let dir = crate::save::tests::Dir::new("app-b");
+        let cached = dir.file("cached", "pdf");
+        let out = dir.0.join("Downloads");
+        let (mut app, rx) = with_document(&out);
+        plain(&mut app, KeyCode::Char('b'));
+        plain(&mut app, KeyCode::Char('b'));
+        assert_eq!(app.saves.waiting(), [("doc", false)], "asked for once");
+        // Another message's file isn't the one waited for.
+        app.media_arrived("a", "1", "", "gone");
+        assert_eq!(app.saves.waiting().len(), 1);
+        app.media_arrived("a", "doc", &cached.to_string_lossy(), "");
+        next(&mut app, &rx);
+        assert!(app.saves.waiting().is_empty());
+        assert_eq!(std::fs::read_to_string(out.join("report.pdf")).unwrap(), "pdf");
+        assert!(app.notice.as_ref().is_some_and(|(n, _)| n.contains("report.pdf")));
+        // Again: it's there already, no second copy.
+        plain(&mut app, KeyCode::Char('b'));
+        assert!(app.saves.waiting().is_empty());
+        assert_eq!(std::fs::read_dir(&out).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_failed_download_ends_the_save() {
+        let dir = crate::save::tests::Dir::new("app-failed");
+        let (mut app, _rx) = with_document(&dir.0);
+        plain(&mut app, KeyCode::Char('b'));
+        plain(&mut app, KeyCode::Char('s'));
+        assert_eq!(app.saves.waiting(), [("doc", false), ("doc", true)]);
+        app.media_arrived("a", "doc", "", "Media unavailable");
+        assert!(app.saves.waiting().is_empty());
+        assert_eq!(app.notice.as_ref().map(|(n, _)| n.as_str()), Some("Media unavailable"));
+    }
+
+    #[test]
+    fn a_cancelled_save_as_saves_nothing() {
+        let dir = crate::save::tests::Dir::new("app-cancel");
+        let cached = dir.file("cached", "pdf");
+        let (mut app, rx) = with_document(&dir.0.join("out"));
+        app.msgs.get_mut("a").unwrap().last_mut().unwrap().media.as_mut().unwrap().file = cached.to_string_lossy().into();
+        plain(&mut app, KeyCode::Char('s'));
+        assert_eq!(app.saves.waiting(), [("doc", true)]);
+        // In tests the chooser answers as if cancelled.
+        next(&mut app, &rx);
+        assert!(app.saves.waiting().is_empty());
+        assert!(!dir.0.join("out").exists());
+    }
+
+    #[test]
+    fn a_save_over_after_signing_out_says_nothing() {
+        let dir = crate::save::tests::Dir::new("app-signed-out");
+        let cached = dir.file("cached", "pdf");
+        let (mut app, rx) = with_document(&dir.0.join("out"));
+        app.msgs.get_mut("a").unwrap().last_mut().unwrap().media.as_mut().unwrap().file = cached.to_string_lossy().into();
+        plain(&mut app, KeyCode::Char('b'));
+        app.saves = crate::save::Saves::into_dir(&dir.0);
+        next(&mut app, &rx);
+        assert!(app.notice.is_none());
+    }
+
+    #[test]
+    fn the_message_menu_saves_only_files() {
+        let dir = crate::save::tests::Dir::new("app-menu");
+        let (mut app, _rx) = with_document(&dir.0);
+        // Reply, React, Forward, then Download.
+        plain(&mut app, KeyCode::Char('m'));
+        for _ in 0..3 {
+            plain(&mut app, KeyCode::Down);
+        }
+        plain(&mut app, KeyCode::Enter);
+        assert_eq!(app.saves.waiting(), [("doc", false)]);
+        // A message of text has nothing to save.
+        plain(&mut app, KeyCode::Up);
+        plain(&mut app, KeyCode::Char('b'));
+        plain(&mut app, KeyCode::Char('s'));
+        assert_eq!(app.saves.waiting().len(), 1);
+    }
+
+    #[test]
+    fn alt_f_goes_straight_to_the_file_chooser() {
+        let mut app = opened();
+        let (tx, rx) = std::sync::mpsc::channel();
+        app.tx = tx;
+        // From the list, with the clip's menu open: the box gets the keys.
+        plain(&mut app, KeyCode::Tab);
+        press(&mut app, KeyCode::Char('a'), KeyModifiers::ALT);
+        assert!(app.attach.menu.is_some());
+        press(&mut app, KeyCode::Char('f'), KeyModifiers::ALT);
+        assert!(app.attach.menu.is_none());
+        assert!(app.focus == Focus::Input);
+        assert!(matches!(rx.recv_timeout(Duration::from_secs(10)), Ok(Ev::Attach(crate::attach::Ev::Picked { chat, res: Ok(v) })) if chat == "a" && v.is_empty()));
+    }
+
+    #[test]
+    fn alt_f_needs_a_chat_that_takes_messages() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut app = opened();
+        app.tx = tx;
+        app.chats[0].read_only = "admins".into();
+        press(&mut app, KeyCode::Char('f'), KeyModifiers::ALT);
+        app.close_chat();
+        press(&mut app, KeyCode::Char('f'), KeyModifiers::ALT);
+        assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
     }
 }

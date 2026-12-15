@@ -382,6 +382,7 @@ impl App {
         self.chat_menu.popup = None;
         self.profile = None;
         self.close_viewer();
+        self.saves = Default::default();
         self.avatars.clear();
         self.events.forget();
         self.clear_drafts();

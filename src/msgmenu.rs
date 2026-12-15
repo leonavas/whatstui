@@ -1,6 +1,6 @@
 //! A message's menu, WhatsApp Web's chevron in the corner of the hovered
 //! bubble (or a right-click on it): reply, copy, edit yours, react, forward,
-//! delete. A reply waits over the message box, one per chat, until sent.
+//! download, delete. A reply waits over the message box, one per chat, until sent.
 //! Delete goes into selecting messages, a checkbox by each, and asks whether
 //! for you or for everyone, the latter only where WhatsApp allows it: your
 //! own messages, recent enough, not in the chat with yourself. Forward
@@ -10,6 +10,7 @@ use crate::app::{App, Focus, Phase};
 use crate::bridge::Msg;
 use crate::chatmenu::{boxed, separator};
 use crate::react::SMILEY;
+use crate::save::To;
 use crate::ui::{box_corners, display_name, draw_deco, green, name_color, truncate, wrap, BL, CAP_L, CAP_R, TL};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
@@ -29,6 +30,8 @@ const COPY: &str = "\u{f0c5}";
 const EDIT: &str = "\u{f040}";
 const TRASH: &str = "\u{f1f8}";
 const CLOSE: &str = "\u{f00d}";
+const DOWNLOAD: &str = "\u{f019}";
+const SAVE_AS: &str = "\u{f0c7}";
 const MAP_PIN: &str = "\u{f041}";
 const INFO: &str = "\u{f05a}";
 pub(crate) const BOX_OFF: &str = "\u{f0131}";
@@ -77,6 +80,9 @@ enum Act {
     Edit,
     React,
     Forward,
+    /// Its file to the downloads folder, or where the chooser says.
+    Download,
+    SaveAs,
     /// A shared place, in Google Maps.
     Maps,
     /// "Dados da mensagem": who got and read one of yours.
@@ -133,6 +139,8 @@ enum PickKey {
     Edit,
     React,
     Forward,
+    Download,
+    SaveAs,
     Delete,
     Menu,
     Leave,
@@ -173,6 +181,9 @@ fn pick_key_of(k: KeyEvent) -> Option<PickKey> {
         KeyCode::Char('e' | 'E') => PickKey::Edit,
         KeyCode::Char('r' | 'R') => PickKey::React,
         KeyCode::Char('f' | 'F') => PickKey::Forward,
+        // `b` as in the viewer.
+        KeyCode::Char('b' | 'B') => PickKey::Download,
+        KeyCode::Char('s' | 'S') => PickKey::SaveAs,
         KeyCode::Delete => PickKey::Delete,
         KeyCode::Char('m' | 'M') => PickKey::Menu,
         KeyCode::Esc => PickKey::Leave,
@@ -293,6 +304,8 @@ fn label(a: Act) -> (&'static str, &'static str) {
         Act::Edit => (EDIT, tr!("Edit")),
         Act::React => (SMILEY, tr!("React")),
         Act::Forward => (crate::forward::ICON, tr!("Forward")),
+        Act::Download => (DOWNLOAD, tr!("Download")),
+        Act::SaveAs => (SAVE_AS, tr!("Save as…")),
         Act::Maps => (MAP_PIN, tr!("Open in Maps")),
         Act::Info => (INFO, tr!("Message info")),
         Act::Delete => (TRASH, tr!("Delete")),
@@ -361,6 +374,9 @@ impl App {
         }
         if forwardable(m) {
             v.push(Act::Forward);
+        }
+        if crate::save::savable(m) {
+            v.extend([Act::Download, Act::SaveAs]);
         }
         if m.place.as_ref().is_some_and(|p| !p.url.is_empty()) {
             v.push(Act::Maps);
@@ -436,6 +452,8 @@ impl App {
                 self.msg_menu.select = Some(Select { chat: p.chat, ids: vec![p.id.clone()], forward: true, at: Some(p.id) });
                 self.msg_menu.confirm = None;
             }
+            Act::Download => self.save_media(&p.chat, &p.id, To::Downloads),
+            Act::SaveAs => self.save_media(&p.chat, &p.id, To::Ask),
             Act::Delete => {
                 self.cancel_edit();
                 self.msg_menu.select = Some(Select { chat: p.chat, ids: vec![p.id.clone()], forward: false, at: Some(p.id) });
@@ -671,6 +689,9 @@ impl App {
                 self.open_forward();
             }
             PickKey::Forward => self.note(tr!("This message can't be forwarded")),
+            PickKey::Download if acts.contains(&Act::Download) => self.msg_act(popup(Act::Download), Act::Download),
+            PickKey::SaveAs if acts.contains(&Act::SaveAs) => self.msg_act(popup(Act::SaveAs), Act::SaveAs),
+            PickKey::Download | PickKey::SaveAs => self.note(tr!("This message has no file to save")),
             PickKey::Delete => {
                 self.msg_act(popup(Act::Delete), Act::Delete);
                 self.ask_delete();
@@ -1282,6 +1303,9 @@ mod tests {
         assert_eq!(pick_key_of(key(KeyCode::Char('E'), shift)), Some(PickKey::Edit));
         assert_eq!(pick_key_of(key(KeyCode::Char('R'), shift)), Some(PickKey::React));
         assert_eq!(pick_key_of(key(KeyCode::Char('F'), shift)), Some(PickKey::Forward));
+        assert_eq!(pick_key_of(key(KeyCode::Char('b'), none)), Some(PickKey::Download));
+        assert_eq!(pick_key_of(key(KeyCode::Char('s'), none)), Some(PickKey::SaveAs));
+        assert_eq!(pick_key_of(key(KeyCode::Char('s'), KeyModifiers::ALT)), None);
         assert_eq!(pick_key_of(key(KeyCode::Delete, none)), Some(PickKey::Delete));
         assert_eq!(pick_key_of(key(KeyCode::Char('m'), none)), Some(PickKey::Menu));
         assert_eq!(pick_key_of(key(KeyCode::Esc, none)), Some(PickKey::Leave));

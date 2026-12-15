@@ -1,5 +1,6 @@
 //! Files sent with a message, as WhatsApp Web attaches them: pasted with
-//! Ctrl+V or picked through the clip's menu, shown over the text in the
+//! Ctrl+V or picked in the file chooser (Alt+F, or by kind through the
+//! clip's menu), shown over the text in the
 //! box, and sent one message each, the caption on the first. Terminals
 //! don't forward pasted images, so the clipboard is read directly
 //! (wl-paste, else xclip), as slick does.
@@ -130,6 +131,9 @@ const PICKS: [Pick; 3] = [
     Pick { icon: "\u{f025}", label: "Audio", color: crate::theme::pick_audio, exts: &AUDIOS },
 ];
 
+/// Alt+F: any file, sent as what it is.
+const ANY: Pick = Pick { icon: "", label: "Attach files", color: crate::theme::pick_none, exts: &[] };
+
 #[derive(Default)]
 pub struct Attach {
     /// Per chat, so they wait there like the typed draft.
@@ -195,15 +199,19 @@ impl App {
         }
     }
 
-    /// A choice of the menu: the desktop's file chooser, filtered to it.
-    fn pick(&mut self, i: usize) {
+    /// The desktop's file chooser, filtered to a choice of the menu, or for
+    /// any file. The message box gets the keys, for Enter to send them.
+    fn pick(&mut self, i: Option<usize>) {
         self.attach.menu = None;
         let Some(chat) = self.can_attach() else { return };
+        self.emoji_panel.open = false;
+        self.msg_menu.pick = None;
+        self.focus_input();
         if std::mem::replace(&mut self.attach.picking, true) {
             return;
         }
         self.spawn_ev(move || {
-            let res = choose(&PICKS[i]).map(|paths| {
+            let res = choose(i.map_or(&ANY, |i| &PICKS[i])).map(|paths| {
                 paths
                     .iter()
                     .filter_map(|p| prepare(p, i))
@@ -262,17 +270,21 @@ impl App {
     }
 
     /// Keys for the menu and the attachments, ahead of the box's own: the
-    /// menu's arrows, Alt+A, Ctrl+V, Backspace on an empty box, and Enter
+    /// menu's arrows, Alt+A, Alt+F, Ctrl+V, Backspace on an empty box, and Enter
     /// with files. True when taken.
     pub fn attach_key(&mut self, k: KeyEvent) -> bool {
         let ctrl = k.modifiers.contains(KeyModifiers::CONTROL);
         let alt = k.modifiers.contains(KeyModifiers::ALT);
+        if alt && matches!(k.code, KeyCode::Char('f' | 'F')) && self.can_attach().is_some() {
+            self.pick(None);
+            return true;
+        }
         if let Some(sel) = self.attach.menu {
             let n = PICKS.len();
             match k.code {
                 KeyCode::Up => self.attach.menu = Some((sel + n - 1) % n),
                 KeyCode::Down | KeyCode::Tab => self.attach.menu = Some((sel + 1) % n),
-                KeyCode::Enter => self.pick(sel),
+                KeyCode::Enter => self.pick(Some(sel)),
                 KeyCode::Esc => self.attach.menu = None,
                 KeyCode::Char('a') if alt => self.attach.menu = None,
                 _ => {
@@ -314,7 +326,7 @@ impl App {
             }
             MouseEventKind::Down(MouseButton::Left) => {
                 if let Some(i) = row.filter(|_| self.attach.menu.is_some()) {
-                    self.pick(i);
+                    self.pick(Some(i));
                 } else if self.attach_btn.contains(at) {
                     match self.attach.menu {
                         Some(_) => self.attach.menu = None,
@@ -563,7 +575,6 @@ fn temp_path(ext: &str) -> PathBuf {
 /// The desktop's file chooser, several files at once: zenity, yad or
 /// kdialog, whichever is there. Empty when it's cancelled.
 fn choose(p: &Pick) -> Result<Vec<PathBuf>, String> {
-    use std::process::{Command, Stdio};
     let patterns: Vec<String> = p.exts.iter().flat_map(|e| [format!("*.{e}"), format!("*.{}", e.to_uppercase())]).collect();
     let label = p.name();
     let title = format!("WhatsApp: {label}");
@@ -584,17 +595,45 @@ fn choose(p: &Pick) -> Result<Vec<PathBuf>, String> {
             ],
         ),
     ];
+    let out = chooser(tries, tr!("No file chooser: install zenity, or paste with Ctrl+V."))?;
+    Ok(out.lines().filter(|l| !l.is_empty()).map(PathBuf::from).collect())
+}
+
+/// Where to save a file, `path` the suggestion; the chooser asks before
+/// replacing one. None when it's cancelled.
+pub(crate) fn choose_save(path: &Path) -> Result<Option<PathBuf>, String> {
+    let path = path.to_string_lossy();
+    let title = format!("WhatsApp: {}", tr!("Save as…"));
+    let gtk = |file: &str| vec![file.into(), "--save".into(), "--confirm-overwrite".into(), format!("--filename={path}"), format!("--title={title}")];
+    let tries: [(&str, Vec<String>); 3] = [
+        ("zenity", gtk("--file-selection")),
+        ("yad", gtk("--file")),
+        ("kdialog", vec!["--getsavefilename".into(), path.to_string(), "--title".into(), title.clone()]),
+    ];
+    let out = chooser(tries, tr!("No file chooser: install zenity."))?;
+    let out = out.strip_suffix('\n').unwrap_or(&out);
+    Ok((!out.is_empty()).then(|| PathBuf::from(out)))
+}
+
+/// What the first of `tries` there is printed: empty when it's cancelled,
+/// `none` as the error when there's none.
+fn chooser(tries: [(&str, Vec<String>); 3], none: &str) -> Result<String, String> {
+    use std::process::{Command, Stdio};
+    // Tests open no dialogs.
+    if cfg!(test) {
+        return Ok(String::new());
+    }
     for (cmd, args) in tries {
         let out = Command::new(cmd).args(&args).stdin(Stdio::null()).stderr(Stdio::null()).output();
         match out {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
             Err(e) => return Err(format!("{cmd}: {e}")),
             // Cancelled, or closed.
-            Ok(o) if !o.status.success() => return Ok(Vec::new()),
-            Ok(o) => return Ok(String::from_utf8_lossy(&o.stdout).lines().filter(|l| !l.is_empty()).map(PathBuf::from).collect()),
+            Ok(o) if !o.status.success() => return Ok(String::new()),
+            Ok(o) => return Ok(String::from_utf8_lossy(&o.stdout).into_owned()),
         }
     }
-    Err(tr!("No file chooser: install zenity, or paste with Ctrl+V.").into())
+    Err(none.into())
 }
 
 /// One file through the same chooser (your profile photo), `label` a key in

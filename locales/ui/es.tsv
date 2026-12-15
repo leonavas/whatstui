@@ -49,7 +49,8 @@ App	App
 Archive chat	Archivar chat
 Archive or unarchive	Archivar o desarchivar
 Archived	Archivados
-Attach	Adjuntar
+Attach files	Adjuntar archivos
+Attach menu: document, photos and videos, audio	Menú de adjuntar: documento, fotos y vídeos, audio
 Audio	Audio
 Back to the list	Volver a la lista
 Back to the message box	Volver al cuadro de mensaje
@@ -134,6 +135,7 @@ development build: updates are off	compilación de desarrollo: actualizaciones d
 Device logged out. Generating a new QR…	Dispositivo desconectado. Generando un QR nuevo…
 Document	Documento
 download	descargar
+Download	Descargar
 Download and show in folder	Descargar y mostrar en la carpeta
 Download from GitHub	Descargar de GitHub
 Download to the Downloads folder	Descargar a la carpeta Descargas
@@ -236,6 +238,7 @@ No chats yet	Aún no hay chats
 No chats, contacts or messages found	No se encontraron chats, contactos ni mensajes
 No emoji found	No se encontró ningún emoji
 No file chooser: install zenity, or paste with Ctrl+V.	Sin selector de archivos: instala zenity o pega con Ctrl+V.
+No file chooser: install zenity.	Sin selector de archivos: instala zenity.
 No profile photo	Sin foto de perfil
 No text to copy	No hay texto para copiar
 No unread chats	No hay chats no leídos
@@ -312,6 +315,8 @@ Results	Resultados
 Resume notifications	Reanudar notificaciones
 Saturday	sábado
 Saved to {path}	Guardado en {path}
+Save as…	Guardar como…
+Save its file as…	Guardar el archivo como…
 Scan with WhatsApp on your phone	Escanea con WhatsApp en tu teléfono
 Scroll the chat	Desplazarse por el chat
 Search chats and messages	Buscar chats y mensajes
@@ -354,6 +359,7 @@ The original message isn't loaded	El mensaje original no está cargado
 This message can no longer be edited	Este mensaje ya no se puede editar
 This message can't be forwarded	Este mensaje no se puede reenviar
 This message has no text to copy	Este mensaje no tiene texto para copiar
+This message has no file to save	Este mensaje no tiene archivo para guardar
 This number isn't on WhatsApp	Este número no está en WhatsApp
 This number isn't on WhatsApp.	Este número no está en WhatsApp.
 Thursday	jueves

@@ -5,6 +5,7 @@
 //! ends the picture shows again with its play button, until it's closed.
 
 use crate::app::App;
+use crate::save::To;
 use crate::ui::{avatar_cells, day_label, display_name, draw_avatar, local, phone, truncate, wrap, CAP_L, CAP_R};
 use crossterm::event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Alignment, Position, Rect};
@@ -159,50 +160,7 @@ impl App {
     fn viewer_save(&mut self, reveal: bool) {
         let Some(v) = self.viewer.as_ref() else { return };
         let (chat, id) = (v.chat.clone(), v.id.clone());
-        if self.media_file(&chat, &id).is_some() {
-            return self.save_media(&chat, &id, reveal);
-        }
-        if self.save_when_ready.is_none() && v.state != State::Loading {
-            self.cmd(json!({"c": "download", "chat": chat, "id": id}));
-        }
-        self.save_when_ready = Some((chat, id, reveal));
-        self.note(tr!("Downloading…"));
-    }
-
-    /// Copies the message's file to the downloads folder, named as WhatsApp
-    /// Web names it, never over another; once per message. `reveal` opens
-    /// the folder.
-    pub(crate) fn save_media(&mut self, chat: &str, id: &str, reveal: bool) {
-        let key = (chat.to_string(), id.to_string());
-        let path = match self.saved.get(&key).filter(|p| p.exists()) {
-            Some(p) => p.clone(),
-            None => {
-                let Some(file) = self.media_file(chat, id) else { return };
-                let Some(m) = self.msgs.get(chat).and_then(|l| l.iter().find(|m| m.id == id)) else { return };
-                let kind = match m.media.as_ref().map(|md| md.kind.as_str()) {
-                    Some("video") => tr!("Video"),
-                    Some("sticker") => tr!("Sticker"),
-                    Some("audio") => tr!("Audio"),
-                    Some("document") => tr!("Document"),
-                    _ => tr!("Image"),
-                };
-                let ext = std::path::Path::new(&file).extension().and_then(|e| e.to_str()).unwrap_or("bin").to_string();
-                let name = format!("WhatsApp {kind} {}", local(m.ts).format(tr!("filename.datetime")));
-                match save_copy(&file, &name, &ext) {
-                    Ok(p) => {
-                        self.saved.insert(key, p.clone());
-                        p
-                    }
-                    Err(e) => return self.note(tr!("couldn't save: {e}", e = e)),
-                }
-            }
-        };
-        if reveal {
-            if let Some(dir) = path.parent() {
-                crate::links::open(&dir.to_string_lossy());
-            }
-        }
-        self.note(tr!("Saved to {path}", path =  pretty(&path)));
+        self.save_media(&chat, &id, if reveal { To::Reveal } else { To::Downloads });
     }
 
     /// Right after a draw that left the video's cells blank: mpv takes them.
@@ -473,53 +431,6 @@ pub fn draw(f: &mut Frame, app: &mut App) -> bool {
         (v.media, v.bar, v.btns, v.fav_btn) = (media, bar, btns, fav_btn);
     }
     true
-}
-
-/// `$XDG_DOWNLOAD_DIR`, as `xdg-user-dirs` records it, else `~/Downloads`,
-/// as slick finds it.
-fn downloads_dir() -> std::path::PathBuf {
-    use std::path::{Path, PathBuf};
-    let home = std::env::var("HOME").unwrap_or_default();
-    let config = std::env::var("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|_| Path::new(&home).join(".config"));
-    let from_file = std::fs::read_to_string(config.join("user-dirs.dirs")).ok().and_then(|text| {
-        text.lines().find_map(|l| {
-            let v = l.trim().strip_prefix("XDG_DOWNLOAD_DIR=")?.trim_matches('"');
-            Some(v.replace("$HOME", &home))
-        })
-    });
-    std::env::var("XDG_DOWNLOAD_DIR")
-        .ok()
-        .or(from_file)
-        .filter(|d| !d.is_empty() && d.trim_end_matches('/') != home.trim_end_matches('/'))
-        .map(PathBuf::from)
-        .unwrap_or_else(|| Path::new(&home).join("Downloads"))
-}
-
-/// `name.ext` in the downloads folder, else `name (1).ext`…: never over
-/// another file. A hard link when it's the same disk, a copy when not.
-fn save_copy(from: &str, name: &str, ext: &str) -> std::io::Result<std::path::PathBuf> {
-    let dir = downloads_dir();
-    std::fs::create_dir_all(&dir)?;
-    for n in 0.. {
-        let path = dir.join(if n == 0 { format!("{name}.{ext}") } else { format!("{name} ({n}).{ext}") });
-        if path.exists() {
-            continue;
-        }
-        if std::fs::hard_link(from, &path).is_err() {
-            std::fs::copy(from, &path)?;
-        }
-        return Ok(path);
-    }
-    unreachable!()
-}
-
-/// `~/Downloads/a.jpg`, for the note.
-fn pretty(p: &std::path::Path) -> String {
-    let home = std::env::var("HOME").unwrap_or_default();
-    match p.strip_prefix(&home) {
-        Ok(rest) if !home.is_empty() => format!("~/{}", rest.display()),
-        _ => p.display().to_string(),
-    }
 }
 
 /// As big as fits in `most_cols`×`most_rows` cells, kept to its shape.

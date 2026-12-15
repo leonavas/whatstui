@@ -49,7 +49,8 @@ App	App
 Archive chat	Archive chat
 Archive or unarchive	Archive or unarchive
 Archived	Archived
-Attach	Attach
+Attach files	Attach files
+Attach menu: document, photos and videos, audio	Attach menu: document, photos and videos, audio
 Audio	Audio
 Back to the list	Back to the list
 Back to the message box	Back to the message box
@@ -134,6 +135,7 @@ development build: updates are off	development build: updates are off
 Device logged out. Generating a new QR…	Device logged out. Generating a new QR…
 Document	Document
 download	download
+Download	Download
 Download and show in folder	Download and show in folder
 Download from GitHub	Download from GitHub
 Download to the Downloads folder	Download to the Downloads folder
@@ -236,6 +238,7 @@ No chats yet	No chats yet
 No chats, contacts or messages found	No chats, contacts or messages found
 No emoji found	No emoji found
 No file chooser: install zenity, or paste with Ctrl+V.	No file chooser: install zenity, or paste with Ctrl+V.
+No file chooser: install zenity.	No file chooser: install zenity.
 No profile photo	No profile photo
 No text to copy	No text to copy
 No unread chats	No unread chats
@@ -312,6 +315,8 @@ Results	Results
 Resume notifications	Resume notifications
 Saturday	Saturday
 Saved to {path}	Saved to {path}
+Save as…	Save as…
+Save its file as…	Save its file as…
 Scan with WhatsApp on your phone	Scan with WhatsApp on your phone
 Scroll the chat	Scroll the chat
 Search chats and messages	Search chats and messages
@@ -354,6 +359,7 @@ The original message isn't loaded	The original message isn't loaded
 This message can no longer be edited	This message can no longer be edited
 This message can't be forwarded	This message can't be forwarded
 This message has no text to copy	This message has no text to copy
+This message has no file to save	This message has no file to save
 This number isn't on WhatsApp	This number isn't on WhatsApp
 This number isn't on WhatsApp.	This number isn't on WhatsApp.
 Thursday	Thursday

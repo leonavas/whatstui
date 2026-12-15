@@ -30,8 +30,10 @@ import (
 // Media is what the TUI shows of a file before it's downloaded.
 type Media struct {
 	// audio, image, video, document, sticker.
-	Kind    string `json:"kind"`
-	Mime    string `json:"mime,omitempty"`
+	Kind string `json:"kind"`
+	Mime string `json:"mime,omitempty"`
+	// A document's file name, as its sender wrote it.
+	Name    string `json:"name,omitempty"`
 	Seconds uint32 `json:"seconds,omitempty"`
 	// A voice note, recorded in the app, rather than an audio file.
 	PTT bool `json:"ptt,omitempty"`
@@ -68,12 +70,20 @@ func mediaOf(m *waE2E.Message) (*Media, *waE2E.Message) {
 		return &Media{Kind: "video", Mime: x.GetMimetype(), Seconds: x.GetSeconds()}, &waE2E.Message{VideoMessage: x}
 	case m.GetDocumentMessage() != nil:
 		x := m.GetDocumentMessage()
-		return &Media{Kind: "document", Mime: x.GetMimetype()}, &waE2E.Message{DocumentMessage: x}
+		return &Media{Kind: "document", Mime: x.GetMimetype(), Name: documentName(x)}, &waE2E.Message{DocumentMessage: x}
 	case m.GetStickerMessage() != nil:
 		x := m.GetStickerMessage()
 		return &Media{Kind: "sticker", Mime: x.GetMimetype()}, &waE2E.Message{StickerMessage: x}
 	}
 	return nil, nil
+}
+
+// documentName is what a document is called: its file name, else its title.
+func documentName(x *waE2E.DocumentMessage) string {
+	if n := x.GetFileName(); n != "" {
+		return n
+	}
+	return x.GetTitle()
 }
 
 func partOf(blob []byte) *waE2E.Message {
@@ -108,6 +118,9 @@ func (md *Media) picture(chat, id string, part *waE2E.Message) {
 		// Its file is small: fetched as it shows, no thumbnail needed.
 		x := part.GetStickerMessage()
 		md.Width, md.Height = x.GetWidth(), x.GetHeight()
+		return
+	case part.GetDocumentMessage() != nil:
+		md.Name = documentName(part.GetDocumentMessage())
 		return
 	default:
 		return
@@ -412,7 +425,10 @@ type reupload struct {
 }
 
 var (
-	inFlight  sync.Map
+	flightMu sync.Mutex
+	// The downloads going on, by chat and id: true once someone waits for
+	// the answer, which an `auto` one may not give.
+	flights   = map[string]bool{}
 	reMu      sync.Mutex
 	reuploads = map[types.MessageID]reupload{}
 	// Messages whose media's keys were asked of the phone, by chat and id.
@@ -432,10 +448,36 @@ func mediaFailed(chat, id, why string) {
 // on screen) gives up quietly where the phone would have to be asked.
 func (b *Bridge) download(chat, id string, auto bool) {
 	key := chat + "\x00" + id
-	if _, busy := inFlight.LoadOrStore(key, true); busy {
+	if !takeOff(key, auto) {
 		return
 	}
-	defer inFlight.Delete(key)
+	b.downloadNow(chat, id, auto)
+	// Asked for during an `auto` one, which may have failed quietly.
+	if land(key) && auto {
+		b.download(chat, id, false)
+	}
+}
+
+// takeOff starts a download, unless it's already going on: then one that
+// isn't `auto` is noted, for `land` to tell.
+func takeOff(key string, auto bool) bool {
+	flightMu.Lock()
+	defer flightMu.Unlock()
+	asked, busy := flights[key]
+	flights[key] = asked || !auto
+	return !busy
+}
+
+// land ends a download, and says whether someone waits for its answer.
+func land(key string) bool {
+	flightMu.Lock()
+	defer flightMu.Unlock()
+	asked := flights[key]
+	delete(flights, key)
+	return asked
+}
+
+func (b *Bridge) downloadNow(chat, id string, auto bool) {
 	var mimeType, kind, waChat, waSender, sender string
 	var blob []byte
 	var fromMe bool

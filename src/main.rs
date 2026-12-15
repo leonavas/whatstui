@@ -34,6 +34,7 @@ mod photo;
 mod player;
 mod privacy;
 mod react;
+mod save;
 mod select;
 mod ticks;
 mod tray;
@@ -71,6 +72,8 @@ pub enum Ev {
     /// Your profile photo picked and made ready to send; None when the
     /// chooser was cancelled (`account`).
     MyPhoto(Result<Option<std::path::PathBuf>, String>),
+    /// A message's file copied out of the cache, or why not (`save`).
+    Saved(save::Saved),
 }
 
 /// One cell's size in pixels, from the tty (TIOCGWINSZ), when it reports pixels.

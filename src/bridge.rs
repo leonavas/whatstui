@@ -155,6 +155,8 @@ pub struct Media {
     /// audio, image, video, document, sticker.
     pub kind: String,
     pub mime: String,
+    /// A document's file name, as its sender wrote it: not safe as a path.
+    pub name: String,
     pub seconds: u32,
     /// A voice note rather than an audio file.
     pub ptt: bool,
