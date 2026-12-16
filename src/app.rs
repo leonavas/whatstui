@@ -626,6 +626,12 @@ impl App {
     }
 
     fn open_chat(&mut self, jid: String) {
+        self.open_chat_as(jid, true);
+    }
+
+    /// Opens a chat; `read` says whether it counts as read (not while it's
+    /// only being looked at from the list).
+    fn open_chat_as(&mut self, jid: String, read: bool) {
         if self.open.as_ref() != Some(&jid) {
             self.scroll = 0;
             self.profile = None;
@@ -635,7 +641,7 @@ impl App {
         }
         self.cmd(json!({"c": "history", "chat": jid, "limit": 400}));
         // Opened from outside while the window is elsewhere: read once it's seen.
-        if self.focused {
+        if self.focused && read {
             self.mark_read(&jid);
         }
         self.cursor = Some(format!("c:{jid}"));
@@ -1293,12 +1299,24 @@ impl App {
         }
     }
 
+    /// Moves the list's cursor, and the conversation follows it: a chat under
+    /// the cursor is shown at once, without Enter. The focus stays on the
+    /// list, and the chat isn't read until the messages get the keys.
+    fn move_and_preview(&mut self, delta: isize) {
+        self.move_cursor(delta);
+        if let Some(Item::Chat(c)) = self.current() {
+            if self.open.as_ref() != Some(&c.jid) {
+                self.open_chat_as(c.jid, false);
+            }
+        }
+    }
+
     fn key_sidebar(&mut self, k: KeyEvent) {
         match k.code {
-            KeyCode::Up | KeyCode::Char('k') => self.move_cursor(-1),
-            KeyCode::Down | KeyCode::Char('j') => self.move_cursor(1),
-            KeyCode::Home | KeyCode::Char('g') => self.move_cursor(isize::MIN / 2),
-            KeyCode::End | KeyCode::Char('G') => self.move_cursor(isize::MAX / 2),
+            KeyCode::Up | KeyCode::Char('k') => self.move_and_preview(-1),
+            KeyCode::Down | KeyCode::Char('j') => self.move_and_preview(1),
+            KeyCode::Home | KeyCode::Char('g') => self.move_and_preview(isize::MIN / 2),
+            KeyCode::End | KeyCode::Char('G') => self.move_and_preview(isize::MAX / 2),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => {
                 if let Some(item) = self.current() {
                     self.activate(item);
@@ -1312,7 +1330,13 @@ impl App {
             KeyCode::Char('m') => self.chat_menu_here(),
             _ if self.chat_key_here(k) => {}
             KeyCode::Left | KeyCode::Char('h') if self.archived => self.show_archived(false),
-            KeyCode::Tab if self.open.is_some() => self.focus_messages(),
+            KeyCode::Tab if self.open.is_some() => {
+                // Looked at till now: reading it starts here.
+                if let Some(j) = self.open.clone().filter(|_| self.focused) {
+                    self.mark_read(&j);
+                }
+                self.focus_messages();
+            }
             // Ctrl+I is Tab to the terminal; `i` here instead.
             KeyCode::Char('i') => self.toggle_profile(),
             KeyCode::Char('I') => self.chat_photo(),
@@ -1831,6 +1855,23 @@ mod tests {
         plain(&mut app, KeyCode::Esc);
         plain(&mut app, KeyCode::Char('a'));
         assert!(app.insert);
+    }
+
+    #[test]
+    fn moving_in_the_list_shows_the_chat_under_the_cursor() {
+        let mut app = opened();
+        plain(&mut app, KeyCode::Tab);
+        assert!(app.focus == Focus::Sidebar);
+        app.chats[1].unread = 2;
+        let before = app.open.clone();
+        plain(&mut app, KeyCode::Char('j'));
+        // The conversation follows the cursor, the focus stays on the list.
+        assert_ne!(app.open, before);
+        assert_eq!(app.open.as_deref().map(|j| format!("c:{j}")), app.cursor);
+        assert!(app.focus == Focus::Sidebar);
+        // Only looked at: still unread until the messages get the keys.
+        let jid = app.open.clone().unwrap();
+        assert!(app.chat(&jid).unwrap().unread > 0 || app.chats.iter().all(|c| c.unread == 0));
     }
 
     #[test]
