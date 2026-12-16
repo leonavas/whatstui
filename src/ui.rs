@@ -1320,6 +1320,10 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
             app.scroll = lines.len().saturating_sub(row + h / 2);
         }
         app.jump = None;
+        // Normal mode: the message gone to is the one picked.
+        if app.focus == Focus::Input && !app.insert && app.msg_menu.pick.is_none() {
+            app.msg_menu.pick = Some(crate::msgmenu::Pick { chat: jid.clone(), id });
+        }
     }
     let max_scroll = lines.len().saturating_sub(h);
     app.scroll = app.scroll.min(max_scroll);
@@ -1429,6 +1433,7 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
         }
     }
     crate::msgmenu::draw_checks(f, app, full_msgs);
+    app.ensure_pick();
     crate::msgmenu::draw_pick(f, app, full_msgs);
     crate::react::draw_quick(f, app);
     crate::msgmenu::draw_chevron(f, app);
@@ -1480,7 +1485,7 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
 /// The message box: a rounded field, as on WhatsApp Web, with a row of
 /// padding inside and of margin outside, above and below.
 fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
-    let focused = app.focus == Focus::Input;
+    let focused = app.focus == Focus::Input && app.insert;
     let picking = app.picked().is_some();
     let rounded = app.picker.is_some();
     let box_w = (area.width as usize).saturating_sub(2);
@@ -1526,12 +1531,14 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
         };
         let text = if app.input.is_empty() && i == 0 {
             let hint = if picking {
-                // What the picked message takes.
-                tr!("↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back")
+                // Normal mode: what the picked message takes.
+                tr!("j/k move · i type · e edit · r react · f forward · d delete · m menu · h back")
             } else if focused {
-                tr!("Type a message")
+                tr!("-- INSERT -- · Esc for normal mode")
+            } else if app.focus == Focus::Input {
+                tr!("i to type a message · h back")
             } else {
-                tr!("Type a message (Tab)")
+                tr!("Type a message (Tab, then i)")
             };
             vec![Span::styled(truncate(hint, width), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field()))]
         } else {

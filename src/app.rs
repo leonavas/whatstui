@@ -190,6 +190,9 @@ pub struct App {
     /// In chars.
     pub caret: usize,
     pub focus: Focus,
+    /// With `Focus::Input`: typing in the message box (vim's insert mode), or
+    /// moving over the messages (normal mode).
+    pub insert: bool,
     pub search: String,
     pub filter: Filter,
     /// The sidebar shows the archived chats.
@@ -337,6 +340,7 @@ impl App {
             input: String::new(),
             caret: 0,
             focus: Focus::Sidebar,
+            insert: false,
             search: String::new(),
             filter: Filter::All,
             archived: false,
@@ -609,7 +613,7 @@ impl App {
         }
         self.search.clear();
         self.found = None;
-        self.focus_input();
+        self.focus_messages();
     }
 
     /// Into the archived chats, or back to the list (onto "Arquivadas").
@@ -725,7 +729,7 @@ impl App {
                 self.found = None;
                 self.jump = id;
                 self.open_chat(chat);
-                self.focus_input();
+                self.focus_messages();
             }
             Cmd::MarkRead(chat) => self.mark_read(&chat),
             Cmd::Pause(until) => self.set_pause(Some(until)),
@@ -783,10 +787,10 @@ impl App {
             // Into your name or recado, while "Perfil" has one being typed.
             Ev::Term(TermEvent::Paste(s)) if self.editing_profile() => self.profile_paste(&s),
             // An empty paste: the clipboard holds a picture or files.
-            Ev::Term(TermEvent::Paste(s)) if self.focus == Focus::Input && s.is_empty() => self.paste_clipboard(),
+            Ev::Term(TermEvent::Paste(s)) if self.focus == Focus::Input && self.insert && s.is_empty() => self.paste_clipboard(),
             Ev::Term(TermEvent::Key(k)) => self.key(k),
             Ev::Term(TermEvent::Mouse(m)) => self.mouse(m),
-            Ev::Term(TermEvent::Paste(s)) if self.focus == Focus::Input => self.insert(&s),
+            Ev::Term(TermEvent::Paste(s)) if self.focus == Focus::Input && self.insert => self.insert(&s),
             Ev::Term(_) => {}
         }
     }
@@ -1244,7 +1248,7 @@ impl App {
         let typing = !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) && matches!(k.code, KeyCode::Char(_) | KeyCode::Backspace);
         if typing && self.text_sel.active() {
             self.text_sel.clear();
-            if self.open.is_some() && self.focus != Focus::Search {
+            if self.open.is_some() && self.focus != Focus::Search && (self.focus != Focus::Input || self.insert) {
                 self.focus_input();
             }
         }
@@ -1265,6 +1269,7 @@ impl App {
             KeyCode::Up if alt => return self.step_unread(-1),
             KeyCode::End if ctrl => {
                 self.scroll = 0;
+                // Normal mode: the pick moves to what's now at the bottom.
                 self.msg_menu.pick = None;
                 return;
             }
@@ -1281,8 +1286,8 @@ impl App {
         match self.focus {
             Focus::Sidebar => self.key_sidebar(k),
             Focus::Search => self.key_search(k),
-            // A message picked with ↑: its keys, as slick's.
-            Focus::Input if self.picked().is_some() => self.pick_key(k),
+            // Normal mode: moving over the messages, their keys on the picked one.
+            Focus::Input if !self.insert => self.normal_key(k),
             Focus::Input if self.read_only_open() => self.key_read_only(k),
             Focus::Input => self.key_input(k),
         }
@@ -1307,7 +1312,7 @@ impl App {
             KeyCode::Char('m') => self.chat_menu_here(),
             _ if self.chat_key_here(k) => {}
             KeyCode::Left | KeyCode::Char('h') if self.archived => self.show_archived(false),
-            KeyCode::Tab if self.open.is_some() => self.focus_input(),
+            KeyCode::Tab if self.open.is_some() => self.focus_messages(),
             // Ctrl+I is Tab to the terminal; `i` here instead.
             KeyCode::Char('i') => self.toggle_profile(),
             KeyCode::Char('I') => self.chat_photo(),
@@ -1317,7 +1322,6 @@ impl App {
             KeyCode::Char('v') => self.play_last_video(),
             // Out of the archived chats once nothing's searched.
             KeyCode::Esc if self.archived && self.search.is_empty() => self.show_archived(false),
-            KeyCode::Esc if self.search.is_empty() && self.open.is_some() => self.close_chat(),
             KeyCode::Esc => {
                 self.search.clear();
                 self.found = None;
@@ -1360,17 +1364,26 @@ impl App {
     /// when it takes none.
     pub fn focus_input(&mut self) {
         self.focus = Focus::Input;
+        self.insert = true;
+    }
+
+    /// To the open chat's messages, in normal mode: the last one on screen
+    /// is picked (by the next draw) to move from.
+    pub fn focus_messages(&mut self) {
+        self.focus = Focus::Input;
+        self.insert = false;
+        self.msg_menu.pick = None;
     }
 
     /// The open chat takes no messages from you (only admins send).
-    fn read_only_open(&self) -> bool {
+    pub(crate) fn read_only_open(&self) -> bool {
         self.open.as_deref().and_then(|j| self.chat(j)).is_some_and(|c| !c.read_only.is_empty())
     }
 
     /// The keys of a chat that takes no messages: ↑ or k picks the newest.
     fn key_read_only(&mut self, k: KeyEvent) {
         match k.code {
-            KeyCode::Esc => self.close_chat(),
+            KeyCode::Esc => self.focus_messages(),
             KeyCode::Tab => self.focus = Focus::Sidebar,
             _ if crate::msgmenu::nav_delta(k) == Some(-1) => {
                 self.start_pick();
@@ -1464,7 +1477,7 @@ impl App {
             KeyCode::Enter => self.send(),
             KeyCode::Esc if self.msg_menu.editing.is_some() => self.cancel_edit(),
             KeyCode::Esc if self.replying() => self.cancel_reply(),
-            KeyCode::Esc => self.close_chat(),
+            KeyCode::Esc => self.focus_messages(),
             KeyCode::Tab => self.focus = Focus::Sidebar,
             KeyCode::Backspace if self.caret > 0 => {
                 self.caret -= 1;
@@ -1729,15 +1742,19 @@ mod tests {
     }
 
     #[test]
-    fn esc_closes_the_chat_and_keeps_it() {
+    fn esc_leaves_insert_for_normal_then_for_the_list_and_keeps_the_chat() {
         let mut app = opened();
         app.input = "draft".into();
+        // Insert -> normal: still on the chat's messages.
         plain(&mut app, KeyCode::Esc);
-        assert_eq!(app.open, None);
+        assert!(app.focus == Focus::Input && !app.insert);
+        assert_eq!(app.open.as_deref(), Some("a"));
+        // Normal -> the list: the chat stays open, with its messages and draft.
+        plain(&mut app, KeyCode::Esc);
         assert!(app.focus == Focus::Sidebar);
+        assert_eq!(app.open.as_deref(), Some("a"));
         assert!(app.chats.iter().any(|c| c.jid == "a" && !c.archived));
         assert_eq!(app.msgs["a"].len(), 3);
-        app.open_chat("a".into());
         assert_eq!(app.input, "draft");
     }
 
@@ -1748,19 +1765,72 @@ mod tests {
         assert!(app.replying());
         plain(&mut app, KeyCode::Esc);
         assert!(!app.replying());
-        assert_eq!(app.open.as_deref(), Some("a"));
+        assert!(app.insert);
         plain(&mut app, KeyCode::Esc);
-        assert_eq!(app.open, None);
+        assert!(!app.insert);
+        assert_eq!(app.open.as_deref(), Some("a"));
     }
 
     #[test]
-    fn esc_on_the_list_closes_the_chat_and_tab_does_not() {
+    fn esc_and_tab_on_the_list_do_not_close_the_chat() {
         let mut app = opened();
         plain(&mut app, KeyCode::Tab);
         assert!(app.focus == Focus::Sidebar);
         assert_eq!(app.open.as_deref(), Some("a"));
         plain(&mut app, KeyCode::Esc);
-        assert_eq!(app.open, None);
+        assert_eq!(app.open.as_deref(), Some("a"));
+        // Tab goes back to the messages, in normal mode.
+        plain(&mut app, KeyCode::Tab);
+        assert!(app.focus == Focus::Input && !app.insert);
+    }
+
+    #[test]
+    fn opening_a_chat_lands_on_its_messages_in_normal_mode() {
+        let mut app = opened();
+        app.close_chat();
+        app.cursor = Some("c:a".into());
+        plain(&mut app, KeyCode::Enter);
+        assert_eq!(app.open.as_deref(), Some("a"));
+        assert!(app.focus == Focus::Input && !app.insert);
+    }
+
+    #[test]
+    fn h_and_l_move_between_the_panels() {
+        let mut app = opened();
+        plain(&mut app, KeyCode::Esc);
+        plain(&mut app, KeyCode::Char('h'));
+        assert!(app.focus == Focus::Sidebar);
+        assert_eq!(app.open.as_deref(), Some("a"));
+        plain(&mut app, KeyCode::Char('l'));
+        assert!(app.focus == Focus::Input && !app.insert);
+        plain(&mut app, KeyCode::Left);
+        assert!(app.focus == Focus::Sidebar);
+        plain(&mut app, KeyCode::Right);
+        assert!(app.focus == Focus::Input && !app.insert);
+    }
+
+    #[test]
+    fn normal_mode_moves_with_jk_and_i_a_start_typing() {
+        let mut app = opened();
+        plain(&mut app, KeyCode::Esc);
+        // The first key picks the newest, then moves from it.
+        plain(&mut app, KeyCode::Char('k'));
+        assert_eq!(app.picked(), Some(("a".into(), "2".into())));
+        plain(&mut app, KeyCode::Up);
+        assert_eq!(app.picked(), Some(("a".into(), "1".into())));
+        plain(&mut app, KeyCode::Char('j'));
+        assert_eq!(app.picked(), Some(("a".into(), "2".into())));
+        // Letters are not typed in normal mode.
+        plain(&mut app, KeyCode::Char('z'));
+        assert_eq!(app.input, "");
+        plain(&mut app, KeyCode::Char('i'));
+        assert!(app.insert);
+        assert_eq!(app.picked(), None);
+        plain(&mut app, KeyCode::Char('x'));
+        assert_eq!(app.input, "x");
+        plain(&mut app, KeyCode::Esc);
+        plain(&mut app, KeyCode::Char('a'));
+        assert!(app.insert);
     }
 
     #[test]
