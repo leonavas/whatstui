@@ -143,8 +143,12 @@ enum PickKey {
     SaveAs,
     Delete,
     Menu,
-    Leave,
+    /// Into the message box (vim's `i`, `a`).
+    Insert,
+    /// Out to the chat list (`h`, `←`, Tab, Esc).
     ToList,
+    Search,
+    Help,
 }
 
 /// ↑/k or ↓/j: a step back or on. A k or j held with Ctrl or Alt isn't one:
@@ -177,17 +181,23 @@ fn pick_key_of(k: KeyEvent) -> Option<PickKey> {
         KeyCode::Enter => PickKey::Open,
         KeyCode::Home | KeyCode::Char('g') => PickKey::Edge(false),
         KeyCode::End | KeyCode::Char('G') => PickKey::Edge(true),
-        KeyCode::Char('i' | 'I') => PickKey::Info,
+        // As in vim: `i` and `a` (and `A`) start typing. The message's info is `I`.
+        KeyCode::Char('i' | 'a' | 'A') => PickKey::Insert,
+        KeyCode::Char('I') => PickKey::Info,
         KeyCode::Char('e' | 'E') => PickKey::Edit,
-        KeyCode::Char('r' | 'R') => PickKey::React,
+        KeyCode::Char('r') => PickKey::React,
+        KeyCode::Char('R') => PickKey::Reply,
         KeyCode::Char('f' | 'F') => PickKey::Forward,
+        // `y` yanks, as in vim.
+        KeyCode::Char('y' | 'Y') => PickKey::Copy,
         // `b` as in the viewer.
         KeyCode::Char('b' | 'B') => PickKey::Download,
         KeyCode::Char('s' | 'S') => PickKey::SaveAs,
-        KeyCode::Delete => PickKey::Delete,
+        KeyCode::Delete | KeyCode::Char('d' | 'x') => PickKey::Delete,
         KeyCode::Char('m' | 'M') => PickKey::Menu,
-        KeyCode::Esc => PickKey::Leave,
-        KeyCode::Tab => PickKey::ToList,
+        KeyCode::Esc | KeyCode::Tab | KeyCode::Left | KeyCode::Char('h') => PickKey::ToList,
+        KeyCode::Char('/') => PickKey::Search,
+        KeyCode::Char('?') => PickKey::Help,
         _ => return None,
     })
 }
@@ -594,32 +604,77 @@ impl App {
     }
 
     /// The picked message, while it's there to act on: in the open chat,
-    /// the message box focused.
+    /// in normal mode (the messages have the keys, not the message box).
     pub(crate) fn picked(&self) -> Option<(String, String)> {
         let p = self.msg_menu.pick.as_ref()?;
-        let ok = self.focus == Focus::Input && self.open.as_ref() == Some(&p.chat) && self.find_msg(&p.chat, &p.id).is_some();
+        let ok = self.focus == Focus::Input && !self.insert && self.open.as_ref() == Some(&p.chat) && self.find_msg(&p.chat, &p.id).is_some();
         ok.then(|| (p.chat.clone(), p.id.clone()))
     }
 
-    /// Up in an empty message box: into picking messages, from the newest.
+    /// Up in an empty message box: into normal mode, on the newest message.
     pub fn start_pick(&mut self) -> bool {
         let Some(chat) = self.open.clone() else { return false };
         let Some(id) = self.pickable(&chat, false).pop() else { return false };
+        self.focus = Focus::Input;
+        self.insert = false;
         self.show_msg(&id);
         self.msg_menu.pick = Some(Pick { chat, id });
         true
     }
 
-    /// ↑↓ on the picked message; down past the newest, back to the box.
+    /// Normal mode with nothing picked yet (the chat was just opened): the
+    /// last message on screen, so the view stays where it is (at the first
+    /// unread, say), else the newest. Called as the conversation is drawn.
+    pub(crate) fn ensure_pick(&mut self) {
+        if self.focus != Focus::Input || self.insert || self.msg_menu.pick.is_some() || self.jump.is_some() {
+            return;
+        }
+        let Some(chat) = self.open.clone() else { return };
+        let ids = self.pickable(&chat, false);
+        let area = self.msgs_area;
+        let on_screen = self.bubbles.iter().filter(|h| ids.contains(&h.id) && h.rect.bottom() > area.y && h.rect.y < area.bottom()).max_by_key(|h| h.rect.y).map(|h| h.id.clone());
+        if let Some(id) = on_screen.or_else(|| ids.last().cloned()) {
+            self.msg_menu.pick = Some(Pick { chat, id });
+        }
+    }
+
+    /// `i` or `a` over the messages: into the message box.
+    fn enter_insert(&mut self) {
+        if self.read_only_open() {
+            return self.note(tr!("This chat doesn't take messages"));
+        }
+        self.msg_menu.pick = None;
+        self.focus_input();
+    }
+
+    /// The keys of normal mode: the message box has none, the messages do.
+    pub(crate) fn normal_key(&mut self, k: KeyEvent) {
+        match pick_key_of(k) {
+            Some(PickKey::Insert) => return self.enter_insert(),
+            Some(PickKey::ToList) => {
+                self.msg_menu.pick = None;
+                self.focus = Focus::Sidebar;
+                return;
+            }
+            Some(PickKey::Search) => {
+                self.msg_menu.pick = None;
+                self.focus = Focus::Search;
+                return;
+            }
+            Some(PickKey::Help) => return self.open_shortcuts(),
+            _ => {}
+        }
+        self.ensure_pick();
+        if self.picked().is_some() {
+            self.pick_key(k);
+        }
+    }
+
+    /// ↑↓ on the picked message, held at the oldest and the newest.
     fn pick_move(&mut self, delta: isize) {
         let Some((chat, id)) = self.picked() else { return };
         let ids = self.pickable(&chat, false);
         let cur = ids.iter().position(|x| *x == id);
-        if delta > 0 && cur.is_some_and(|i| i + 1 == ids.len()) {
-            self.msg_menu.pick = None;
-            self.scroll = 0;
-            return;
-        }
         let Some(i) = step_index(ids.len(), cur, delta) else { return };
         let id = ids[i].clone();
         self.show_msg(&id);
@@ -653,11 +708,8 @@ impl App {
             PickKey::Move(d) => self.pick_move(d),
             PickKey::Edge(last) => self.pick_edge(&chat, last),
             PickKey::Open if acts.contains(&Act::Maps) => self.msg_act(popup(Act::Maps), Act::Maps),
-            PickKey::Leave => self.msg_menu.pick = None,
-            PickKey::ToList => {
-                self.msg_menu.pick = None;
-                self.focus = Focus::Sidebar;
-            }
+            // Handled by `normal_key`, before a message is needed.
+            PickKey::Insert | PickKey::ToList | PickKey::Search | PickKey::Help => {}
             PickKey::Open => {
                 let Some(m) = self.find_msg(&chat, &id) else { return };
                 if let Some(a) = crate::app::audio_of(m).filter(|a| a.playable) {
@@ -1301,22 +1353,30 @@ mod tests {
         assert_eq!(pick_key_of(key(KeyCode::Enter, none)), Some(PickKey::Open));
         assert_eq!(pick_key_of(key(KeyCode::Char('e'), none)), Some(PickKey::Edit));
         assert_eq!(pick_key_of(key(KeyCode::Char('E'), shift)), Some(PickKey::Edit));
-        assert_eq!(pick_key_of(key(KeyCode::Char('R'), shift)), Some(PickKey::React));
+        assert_eq!(pick_key_of(key(KeyCode::Char('r'), none)), Some(PickKey::React));
+        assert_eq!(pick_key_of(key(KeyCode::Char('R'), shift)), Some(PickKey::Reply));
+        assert_eq!(pick_key_of(key(KeyCode::Char('y'), none)), Some(PickKey::Copy));
+        assert_eq!(pick_key_of(key(KeyCode::Char('d'), none)), Some(PickKey::Delete));
+        assert_eq!(pick_key_of(key(KeyCode::Char('i'), none)), Some(PickKey::Insert));
+        assert_eq!(pick_key_of(key(KeyCode::Char('a'), none)), Some(PickKey::Insert));
+        assert_eq!(pick_key_of(key(KeyCode::Char('h'), none)), Some(PickKey::ToList));
+        assert_eq!(pick_key_of(key(KeyCode::Left, none)), Some(PickKey::ToList));
+        assert_eq!(pick_key_of(key(KeyCode::Char('l'), none)), None);
         assert_eq!(pick_key_of(key(KeyCode::Char('F'), shift)), Some(PickKey::Forward));
         assert_eq!(pick_key_of(key(KeyCode::Char('b'), none)), Some(PickKey::Download));
         assert_eq!(pick_key_of(key(KeyCode::Char('s'), none)), Some(PickKey::SaveAs));
         assert_eq!(pick_key_of(key(KeyCode::Char('s'), KeyModifiers::ALT)), None);
         assert_eq!(pick_key_of(key(KeyCode::Delete, none)), Some(PickKey::Delete));
         assert_eq!(pick_key_of(key(KeyCode::Char('m'), none)), Some(PickKey::Menu));
-        assert_eq!(pick_key_of(key(KeyCode::Esc, none)), Some(PickKey::Leave));
+        assert_eq!(pick_key_of(key(KeyCode::Esc, none)), Some(PickKey::ToList));
         assert_eq!(pick_key_of(key(KeyCode::Tab, none)), Some(PickKey::ToList));
         assert_eq!(pick_key_of(key(KeyCode::Char('r'), KeyModifiers::ALT)), Some(PickKey::Reply));
         assert_eq!(pick_key_of(key(KeyCode::Char('c'), KeyModifiers::CONTROL)), Some(PickKey::Copy));
-        assert_eq!(pick_key_of(key(KeyCode::Char('i'), none)), Some(PickKey::Info));
+        assert_eq!(pick_key_of(key(KeyCode::Char('I'), shift)), Some(PickKey::Info));
         assert_eq!(pick_key_of(key(KeyCode::Char('g'), none)), Some(PickKey::Edge(false)));
         assert_eq!(pick_key_of(key(KeyCode::Char('G'), shift)), Some(PickKey::Edge(true)));
         assert_eq!(pick_key_of(key(KeyCode::End, none)), Some(PickKey::Edge(true)));
-        assert_eq!(pick_key_of(key(KeyCode::Char('x'), none)), None);
+        assert_eq!(pick_key_of(key(KeyCode::Char('z'), none)), None);
     }
 
     #[test]

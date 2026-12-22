@@ -199,7 +199,7 @@ impl App {
     fn emoji_open(&mut self) -> bool {
         let p = &mut self.emoji;
         // The emoji panel, open, takes the keys: no popup under it.
-        let shown = self.focus == Focus::Input && self.input_area.height > 0 && !self.emoji_panel.open;
+        let shown = self.focus == Focus::Input && self.insert && self.input_area.height > 0 && !self.emoji_panel.open;
         let Some((_, frag)) = fragment(&self.input, self.caret).filter(|_| shown) else {
             p.dismissed = None;
             return false;

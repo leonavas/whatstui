@@ -53,7 +53,6 @@ Attach files	Attach files
 Attach menu: document, photos and videos, audio	Attach menu: document, photos and videos, audio
 Audio	Audio
 Back to the list	Back to the list
-Back to the message box	Back to the message box
 Bold	Bold
 Business account	Business account
 By appointment only	By appointment only
@@ -82,7 +81,6 @@ click here for group info	click here for group info
 Click to remove	Click to remove
 Close	Close
 close	close
-Close the chat	Close the chat
 Close the info	Close the info
 Closed	Closed
 Closed now	Closed now
@@ -167,7 +165,6 @@ Forward to the selected	Forward to the selected
 Forwarded	Forwarded
 Forwarded many times	Forwarded many times
 Friday	Friday
-From the list to the message	From the list to the message
 GIF · Space or click plays	GIF · Space or click plays
 Group	Group
 Group info	Group info
@@ -273,7 +270,6 @@ Photos & videos	Photos & videos
 Photos and videos	Photos and videos
 Pick a chat on the left	Pick a chat on the left
 Pick a message, from an empty box	Pick a message, from an empty box
-Picked message	Picked message
 Pin chat	Pin chat
 Pin or unpin	Pin or unpin
 Play or pause the last audio	Play or pause the last audio
@@ -425,7 +421,6 @@ your photo	your photo
 {phone} (you)	{phone} (you)
 {spinner} saving…	{spinner} saving…
 {who} is typing…	{who} is typing…
-↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back	↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back
 ↑↓ move · Enter opens · / search · ? shortcuts	↑↓ move · Enter opens · / search · ? shortcuts
 ↑↓ move · Enter selects · Esc closes	↑↓ move · Enter selects · Esc closes
 ↻ install	↻ install
@@ -437,3 +432,12 @@ your photo	your photo
 📍 Location	📍 Location
 📷 Photo	📷 Photo
 🚫 You deleted this message	🚫 You deleted this message
+This chat doesn't take messages	This chat doesn't take messages
+-- INSERT -- · Esc for normal mode	-- INSERT -- · Esc for normal mode
+i to type a message · h back	i to type a message · h back
+Type a message (Tab, then i)	Type a message (Tab, then i)
+j/k move · i type · e edit · r react · f forward · d delete · m menu · h back	j/k move · i type · e edit · r react · f forward · d delete · m menu · h back
+From the list to the messages	From the list to the messages
+Normal mode, over the messages	Normal mode, over the messages
+Messages (normal mode)	Messages (normal mode)
+Type a message (insert mode)	Type a message (insert mode)
