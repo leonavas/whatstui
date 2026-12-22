@@ -190,9 +190,11 @@ pub struct App {
     /// In chars.
     pub caret: usize,
     pub focus: Focus,
-    /// With `Focus::Input`: typing in the message box (vim's insert mode), or
-    /// moving over the messages (normal mode).
+    /// In vim mode, with `Focus::Input`: typing in the message box (insert),
+    /// or moving over the messages (normal).
     pub insert: bool,
+    /// When the chat under the list's cursor shows (vim mode).
+    preview_due: Option<Instant>,
     pub search: String,
     pub filter: Filter,
     /// The sidebar shows the archived chats.
@@ -341,6 +343,7 @@ impl App {
             caret: 0,
             focus: Focus::Sidebar,
             insert: false,
+            preview_due: None,
             search: String::new(),
             filter: Filter::All,
             archived: false,
@@ -459,6 +462,9 @@ impl App {
         self.typing.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(6));
         if self.notice.as_ref().is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(6)) {
             self.notice = None;
+        }
+        if self.preview_due.is_some_and(|t| Instant::now() >= t) {
+            self.preview();
         }
         if self.search_due.is_some_and(|t| Instant::now() >= t) {
             self.search_due = None;
@@ -632,6 +638,7 @@ impl App {
     /// Opens a chat; `read` says whether it counts as read (not while it's
     /// only being looked at from the list).
     fn open_chat_as(&mut self, jid: String, read: bool) {
+        self.preview_due = None;
         if self.open.as_ref() != Some(&jid) {
             self.scroll = 0;
             self.profile = None;
@@ -670,7 +677,7 @@ impl App {
                 None if delta > 0 => s - 1,
                 None => n - s,
             })
-            .find(|&i| list[i].1 && Some(&list[i].0) != here.as_ref());
+            .find(|&i| list[i].1 && (self.peeking() || Some(&list[i].0) != here.as_ref()));
         match next {
             Some(i) => self.open_chat(list[i].0.clone()),
             None => self.note(tr!("No unread chats")),
@@ -703,9 +710,40 @@ impl App {
             return;
         }
         self.focused = focused;
-        if let Some(j) = self.open.clone().filter(|_| focused) {
+        self.read_seen();
+    }
+
+    /// Whether what arrives in `chat` is read as it does: it's open, in the
+    /// terminal with the keyboard, and in vim mode the keys are on it, not on
+    /// the list it's only being looked at from.
+    pub(crate) fn seen(&self, chat: &str) -> bool {
+        self.focused && self.open.as_deref() == Some(chat) && !self.peeking()
+    }
+
+    /// Vim mode, out of the conversation: the open chat is only shown.
+    pub(crate) fn peeking(&self) -> bool {
+        self.vim() && self.focus != Focus::Input
+    }
+
+    fn read_seen(&mut self) {
+        if let Some(j) = self.open.clone().filter(|j| self.seen(j)) {
             self.mark_read(&j);
         }
+    }
+
+    pub(crate) fn vim(&self) -> bool {
+        self.settings.on(crate::config::VIM_MODE)
+    }
+
+    /// Vim's normal mode: the keys are the messages', not the message box's.
+    /// A chat that takes no messages has no other.
+    pub(crate) fn normal(&self) -> bool {
+        self.vim() && self.focus == Focus::Input && (!self.insert || self.read_only_open())
+    }
+
+    /// The keys are the message box's.
+    pub(crate) fn composing(&self) -> bool {
+        self.focus == Focus::Input && !self.normal() && self.picked().is_none()
     }
 
     fn mark_read(&mut self, jid: &str) {
@@ -793,10 +831,10 @@ impl App {
             // Into your name or recado, while "Perfil" has one being typed.
             Ev::Term(TermEvent::Paste(s)) if self.editing_profile() => self.profile_paste(&s),
             // An empty paste: the clipboard holds a picture or files.
-            Ev::Term(TermEvent::Paste(s)) if self.focus == Focus::Input && self.insert && s.is_empty() => self.paste_clipboard(),
+            Ev::Term(TermEvent::Paste(s)) if self.focus == Focus::Input && !self.normal() && s.is_empty() => self.paste_clipboard(),
             Ev::Term(TermEvent::Key(k)) => self.key(k),
             Ev::Term(TermEvent::Mouse(m)) => self.mouse(m),
-            Ev::Term(TermEvent::Paste(s)) if self.focus == Focus::Input && self.insert => self.insert(&s),
+            Ev::Term(TermEvent::Paste(s)) if self.focus == Focus::Input && !self.normal() => self.insert(&s),
             Ev::Term(_) => {}
         }
     }
@@ -860,7 +898,7 @@ impl App {
                 self.chats = chats;
                 self.events.chats_loaded = true;
                 // Counted by the bridge while it was already open here.
-                if let Some(j) = self.open.clone().filter(|_| self.focused) {
+                if let Some(j) = self.open.clone().filter(|j| self.seen(j)) {
                     if let Some(c) = self.chats.iter_mut().find(|c| c.jid == j && c.unread > 0) {
                         c.unread = 0;
                         self.send_read(&j);
@@ -981,7 +1019,7 @@ impl App {
     /// A new message, or a new version of one (sent → delivered, edited, deleted).
     fn upsert(&mut self, m: Msg, new: bool) {
         // Read as it arrives only while it's in front of you.
-        let seen = self.focused && self.open.as_ref() == Some(&m.chat);
+        let seen = self.seen(&m.chat);
         let mut existed = false;
         if let Some(list) = self.msgs.get_mut(&m.chat) {
             if let Some(old) = list.iter_mut().find(|x| x.id == m.id) {
@@ -1253,8 +1291,14 @@ impl App {
         // Typing with text selected lets it go and goes on in the box.
         let typing = !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) && matches!(k.code, KeyCode::Char(_) | KeyCode::Backspace);
         if typing && self.text_sel.active() {
+            // Vim's yank takes the selection, not the picked message.
+            if k.code == KeyCode::Char('y') && (self.normal() || self.vim() && self.focus == Focus::Sidebar) {
+                self.copy_selection();
+                self.text_sel.clear();
+                return;
+            }
             self.text_sel.clear();
-            if self.open.is_some() && self.focus != Focus::Search && (self.focus != Focus::Input || self.insert) {
+            if self.open.is_some() && self.focus != Focus::Search && !self.vim() {
                 self.focus_input();
             }
         }
@@ -1275,7 +1319,6 @@ impl App {
             KeyCode::Up if alt => return self.step_unread(-1),
             KeyCode::End if ctrl => {
                 self.scroll = 0;
-                // Normal mode: the pick moves to what's now at the bottom.
                 self.msg_menu.pick = None;
                 return;
             }
@@ -1292,18 +1335,28 @@ impl App {
         match self.focus {
             Focus::Sidebar => self.key_sidebar(k),
             Focus::Search => self.key_search(k),
-            // Normal mode: moving over the messages, their keys on the picked one.
-            Focus::Input if !self.insert => self.normal_key(k),
+            Focus::Input if self.normal() => self.normal_key(k),
+            // A message picked with ↑: its keys, as slick's.
+            Focus::Input if self.picked().is_some() => self.pick_key(k),
             Focus::Input if self.read_only_open() => self.key_read_only(k),
             Focus::Input => self.key_input(k),
         }
     }
 
-    /// Moves the list's cursor, and the conversation follows it: a chat under
-    /// the cursor is shown at once, without Enter. The focus stays on the
-    /// list, and the chat isn't read until the messages get the keys.
-    fn move_and_preview(&mut self, delta: isize) {
+    /// Moves the list's cursor. In vim mode the conversation follows it, once
+    /// it rests: not every chat passed by is loaded.
+    fn move_list(&mut self, delta: isize) {
         self.move_cursor(delta);
+        self.preview_due = self.vim().then(|| Instant::now() + Duration::from_millis(150));
+    }
+
+    /// Shows the chat under the list's cursor, without Enter and unread till
+    /// the keys go to it. A message being edited keeps its chat.
+    fn preview(&mut self) {
+        self.preview_due = None;
+        if !self.vim() || self.focus != Focus::Sidebar || self.msg_menu.editing.is_some() {
+            return;
+        }
         if let Some(Item::Chat(c)) = self.current() {
             if self.open.as_ref() != Some(&c.jid) {
                 self.open_chat_as(c.jid, false);
@@ -1313,10 +1366,10 @@ impl App {
 
     fn key_sidebar(&mut self, k: KeyEvent) {
         match k.code {
-            KeyCode::Up | KeyCode::Char('k') => self.move_and_preview(-1),
-            KeyCode::Down | KeyCode::Char('j') => self.move_and_preview(1),
-            KeyCode::Home | KeyCode::Char('g') => self.move_and_preview(isize::MIN / 2),
-            KeyCode::End | KeyCode::Char('G') => self.move_and_preview(isize::MAX / 2),
+            KeyCode::Up | KeyCode::Char('k') => self.move_list(-1),
+            KeyCode::Down | KeyCode::Char('j') => self.move_list(1),
+            KeyCode::Home | KeyCode::Char('g') => self.move_list(isize::MIN / 2),
+            KeyCode::End | KeyCode::Char('G') => self.move_list(isize::MAX / 2),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => {
                 if let Some(item) = self.current() {
                     self.activate(item);
@@ -1331,9 +1384,9 @@ impl App {
             _ if self.chat_key_here(k) => {}
             KeyCode::Left | KeyCode::Char('h') if self.archived => self.show_archived(false),
             KeyCode::Tab if self.open.is_some() => {
-                // Looked at till now: reading it starts here.
-                if let Some(j) = self.open.clone().filter(|_| self.focused) {
-                    self.mark_read(&j);
+                // The chat under the cursor, if it was about to show.
+                if self.preview_due.is_some() {
+                    self.preview();
                 }
                 self.focus_messages();
             }
@@ -1346,6 +1399,7 @@ impl App {
             KeyCode::Char('v') => self.play_last_video(),
             // Out of the archived chats once nothing's searched.
             KeyCode::Esc if self.archived && self.search.is_empty() => self.show_archived(false),
+            KeyCode::Esc if self.search.is_empty() && self.open.is_some() && !self.vim() => self.close_chat(),
             KeyCode::Esc => {
                 self.search.clear();
                 self.found = None;
@@ -1389,14 +1443,27 @@ impl App {
     pub fn focus_input(&mut self) {
         self.focus = Focus::Input;
         self.insert = true;
+        self.read_seen();
     }
 
-    /// To the open chat's messages, in normal mode: the last one on screen
-    /// is picked (by the next draw) to move from.
+    /// To the open chat: in vim mode, to its messages in normal mode, the
+    /// last one on screen picked (by the next draw) to move from; else, to
+    /// its message box.
     pub fn focus_messages(&mut self) {
-        self.focus = Focus::Input;
-        self.insert = false;
-        self.msg_menu.pick = None;
+        self.focus_input();
+        if self.vim() {
+            self.insert = false;
+            self.msg_menu.pick = None;
+        }
+    }
+
+    /// Esc with nothing to give up: to normal mode, or out of the chat.
+    fn leave_input(&mut self) {
+        if self.vim() {
+            self.focus_messages();
+        } else {
+            self.close_chat();
+        }
     }
 
     /// The open chat takes no messages from you (only admins send).
@@ -1407,7 +1474,7 @@ impl App {
     /// The keys of a chat that takes no messages: ↑ or k picks the newest.
     fn key_read_only(&mut self, k: KeyEvent) {
         match k.code {
-            KeyCode::Esc => self.focus_messages(),
+            KeyCode::Esc => self.close_chat(),
             KeyCode::Tab => self.focus = Focus::Sidebar,
             _ if crate::msgmenu::nav_delta(k) == Some(-1) => {
                 self.start_pick();
@@ -1501,7 +1568,7 @@ impl App {
             KeyCode::Enter => self.send(),
             KeyCode::Esc if self.msg_menu.editing.is_some() => self.cancel_edit(),
             KeyCode::Esc if self.replying() => self.cancel_reply(),
-            KeyCode::Esc => self.focus_messages(),
+            KeyCode::Esc => self.leave_input(),
             KeyCode::Tab => self.focus = Focus::Sidebar,
             KeyCode::Backspace if self.caret > 0 => {
                 self.caret -= 1;
@@ -1602,6 +1669,10 @@ impl App {
             return;
         }
         let at = Position::new(m.column, m.row);
+        // Vim mode: a click on the conversation goes to it, as `l` does.
+        if self.peeking() && self.open.is_some() && m.kind == MouseEventKind::Down(MouseButton::Left) && self.msgs_area.contains(at) {
+            self.focus_messages();
+        }
         match m.kind {
             MouseEventKind::ScrollUp if self.panel_area.contains(at) => {
                 if let Some(p) = self.profile.as_mut() {
@@ -1728,6 +1799,8 @@ mod tests {
         let (tx, _rx) = std::sync::mpsc::channel();
         let mut app = App::without_bridge(tx, None, false);
         app.phase = Phase::Ready;
+        // Whatever this machine's config says.
+        app.settings.put(crate::config::VIM_MODE, false);
         app
     }
 
@@ -1766,19 +1839,15 @@ mod tests {
     }
 
     #[test]
-    fn esc_leaves_insert_for_normal_then_for_the_list_and_keeps_the_chat() {
+    fn esc_closes_the_chat_and_keeps_it() {
         let mut app = opened();
         app.input = "draft".into();
-        // Insert -> normal: still on the chat's messages.
         plain(&mut app, KeyCode::Esc);
-        assert!(app.focus == Focus::Input && !app.insert);
-        assert_eq!(app.open.as_deref(), Some("a"));
-        // Normal -> the list: the chat stays open, with its messages and draft.
-        plain(&mut app, KeyCode::Esc);
+        assert_eq!(app.open, None);
         assert!(app.focus == Focus::Sidebar);
-        assert_eq!(app.open.as_deref(), Some("a"));
         assert!(app.chats.iter().any(|c| c.jid == "a" && !c.archived));
         assert_eq!(app.msgs["a"].len(), 3);
+        app.open_chat("a".into());
         assert_eq!(app.input, "draft");
     }
 
@@ -1789,89 +1858,19 @@ mod tests {
         assert!(app.replying());
         plain(&mut app, KeyCode::Esc);
         assert!(!app.replying());
-        assert!(app.insert);
-        plain(&mut app, KeyCode::Esc);
-        assert!(!app.insert);
         assert_eq!(app.open.as_deref(), Some("a"));
+        plain(&mut app, KeyCode::Esc);
+        assert_eq!(app.open, None);
     }
 
     #[test]
-    fn esc_and_tab_on_the_list_do_not_close_the_chat() {
+    fn esc_on_the_list_closes_the_chat_and_tab_does_not() {
         let mut app = opened();
         plain(&mut app, KeyCode::Tab);
         assert!(app.focus == Focus::Sidebar);
         assert_eq!(app.open.as_deref(), Some("a"));
         plain(&mut app, KeyCode::Esc);
-        assert_eq!(app.open.as_deref(), Some("a"));
-        // Tab goes back to the messages, in normal mode.
-        plain(&mut app, KeyCode::Tab);
-        assert!(app.focus == Focus::Input && !app.insert);
-    }
-
-    #[test]
-    fn opening_a_chat_lands_on_its_messages_in_normal_mode() {
-        let mut app = opened();
-        app.close_chat();
-        app.cursor = Some("c:a".into());
-        plain(&mut app, KeyCode::Enter);
-        assert_eq!(app.open.as_deref(), Some("a"));
-        assert!(app.focus == Focus::Input && !app.insert);
-    }
-
-    #[test]
-    fn h_and_l_move_between_the_panels() {
-        let mut app = opened();
-        plain(&mut app, KeyCode::Esc);
-        plain(&mut app, KeyCode::Char('h'));
-        assert!(app.focus == Focus::Sidebar);
-        assert_eq!(app.open.as_deref(), Some("a"));
-        plain(&mut app, KeyCode::Char('l'));
-        assert!(app.focus == Focus::Input && !app.insert);
-        plain(&mut app, KeyCode::Left);
-        assert!(app.focus == Focus::Sidebar);
-        plain(&mut app, KeyCode::Right);
-        assert!(app.focus == Focus::Input && !app.insert);
-    }
-
-    #[test]
-    fn normal_mode_moves_with_jk_and_i_a_start_typing() {
-        let mut app = opened();
-        plain(&mut app, KeyCode::Esc);
-        // The first key picks the newest, then moves from it.
-        plain(&mut app, KeyCode::Char('k'));
-        assert_eq!(app.picked(), Some(("a".into(), "2".into())));
-        plain(&mut app, KeyCode::Up);
-        assert_eq!(app.picked(), Some(("a".into(), "1".into())));
-        plain(&mut app, KeyCode::Char('j'));
-        assert_eq!(app.picked(), Some(("a".into(), "2".into())));
-        // Letters are not typed in normal mode.
-        plain(&mut app, KeyCode::Char('z'));
-        assert_eq!(app.input, "");
-        plain(&mut app, KeyCode::Char('i'));
-        assert!(app.insert);
-        assert_eq!(app.picked(), None);
-        plain(&mut app, KeyCode::Char('x'));
-        assert_eq!(app.input, "x");
-        plain(&mut app, KeyCode::Esc);
-        plain(&mut app, KeyCode::Char('a'));
-        assert!(app.insert);
-    }
-
-    #[test]
-    fn moving_in_the_list_shows_the_chat_under_the_cursor() {
-        let mut app = opened();
-        plain(&mut app, KeyCode::Tab);
-        assert!(app.focus == Focus::Sidebar);
-        app.chats[1].unread = 2;
-        let before = app.open.clone();
-        plain(&mut app, KeyCode::Char('j'));
-        // The conversation follows the cursor, the focus stays on the list.
-        assert_ne!(app.open, before);
-        assert_eq!(app.open.as_deref().map(|j| format!("c:{j}")), app.cursor);
-        assert!(app.focus == Focus::Sidebar);
-        // Only looked at: still unread until the messages get the keys.
-        let jid = app.open.clone().unwrap();
-        assert!(app.chat(&jid).unwrap().unread > 0 || app.chats.iter().all(|c| c.unread == 0));
+        assert_eq!(app.open, None);
     }
 
     #[test]
@@ -2077,5 +2076,277 @@ mod tests {
         app.close_chat();
         press(&mut app, KeyCode::Char('f'), KeyModifiers::ALT);
         assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
+    }
+
+    /// `opened`, in vim mode with the terminal focused, over the messages.
+    fn vim_opened() -> App {
+        let mut app = opened();
+        app.settings.put(crate::config::VIM_MODE, true);
+        app.focused = true;
+        app.focus_messages();
+        app
+    }
+
+    fn draw(app: &mut App) -> String {
+        let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(120, 30)).unwrap();
+        term.draw(|f| crate::ui::draw(f, app)).unwrap();
+        term.backend().to_string()
+    }
+
+    fn chats_again(app: &mut App) {
+        let chats = app.chats.clone();
+        app.on_bridge(Event::Chats { chats });
+    }
+
+    fn unread(app: &App, jid: &str) -> u32 {
+        app.chat(jid).unwrap().unread
+    }
+
+    #[test]
+    fn vim_mode_is_off_by_default() {
+        assert!(!crate::config::VIM_MODE.default);
+        let mut app = opened();
+        app.focused = true;
+        app.close_chat();
+        app.cursor = Some("c:a".into());
+        plain(&mut app, KeyCode::Enter);
+        // Typing goes to the box at once, and moving in the list opens nothing.
+        for c in "dale".chars() {
+            plain(&mut app, KeyCode::Char(c));
+        }
+        assert_eq!(app.input, "dale");
+        plain(&mut app, KeyCode::Tab);
+        plain(&mut app, KeyCode::Char('j'));
+        assert!(app.preview_due.is_none());
+        assert_eq!(app.open.as_deref(), Some("a"));
+        // The open chat is still read as it goes, from the list too.
+        app.chats.iter_mut().find(|c| c.jid == "a").unwrap().unread = 1;
+        chats_again(&mut app);
+        assert_eq!(unread(&app, "a"), 0);
+    }
+
+    #[test]
+    fn vim_esc_goes_from_insert_to_normal_to_the_list_and_keeps_the_chat() {
+        let mut app = vim_opened();
+        plain(&mut app, KeyCode::Char('i'));
+        for c in "draft".chars() {
+            plain(&mut app, KeyCode::Char(c));
+        }
+        plain(&mut app, KeyCode::Esc);
+        assert!(app.normal());
+        plain(&mut app, KeyCode::Esc);
+        assert!(app.focus == Focus::Sidebar);
+        plain(&mut app, KeyCode::Esc);
+        assert_eq!(app.open.as_deref(), Some("a"));
+        assert_eq!(app.input, "draft");
+        plain(&mut app, KeyCode::Tab);
+        assert!(app.normal());
+    }
+
+    #[test]
+    fn vim_h_and_l_move_between_the_panels() {
+        let mut app = vim_opened();
+        for (out, back) in [(KeyCode::Char('h'), KeyCode::Char('l')), (KeyCode::Left, KeyCode::Right)] {
+            plain(&mut app, out);
+            assert!(app.focus == Focus::Sidebar);
+            plain(&mut app, back);
+            assert!(app.normal());
+        }
+    }
+
+    #[test]
+    fn vim_jk_move_and_i_a_type() {
+        let mut app = vim_opened();
+        plain(&mut app, KeyCode::Char('k'));
+        assert_eq!(app.picked(), Some(("a".into(), "2".into())));
+        plain(&mut app, KeyCode::Char('j'));
+        plain(&mut app, KeyCode::Char('j'));
+        assert_eq!(app.picked(), Some(("a".into(), "3".into())), "held at the newest");
+        plain(&mut app, KeyCode::Char('z'));
+        assert_eq!(app.input, "");
+        plain(&mut app, KeyCode::Char('i'));
+        assert!(app.composing());
+        plain(&mut app, KeyCode::Char('x'));
+        assert_eq!(app.input, "x");
+        plain(&mut app, KeyCode::Esc);
+        plain(&mut app, KeyCode::Char('a'));
+        assert!(app.composing());
+    }
+
+    #[test]
+    fn vim_preview_is_not_read_until_entered() {
+        for enter in [KeyCode::Enter, KeyCode::Tab, KeyCode::Char('l')] {
+            let mut app = vim_opened();
+            app.chats[1].unread = 2;
+            plain(&mut app, KeyCode::Char('h'));
+            app.cursor = Some("c:a".into());
+            plain(&mut app, KeyCode::Char('j'));
+            assert_eq!(app.open.as_deref(), Some("a"), "only once it rests");
+            assert!(app.preview_due.is_some());
+            app.preview();
+            assert_eq!(app.open.as_deref(), Some("b"));
+            assert!(app.focus == Focus::Sidebar && app.peeking() && !app.seen("b"));
+            // Each of these read the open chat.
+            chats_again(&mut app);
+            app.set_focused(false);
+            app.set_focused(true);
+            assert_eq!(unread(&app, "b"), 2);
+            app.upsert(msg("b", "9", 9, json!({})), true);
+            assert_eq!(unread(&app, "b"), 3);
+            app.cursor = Some("c:b".into());
+            plain(&mut app, enter);
+            assert!(app.normal() && app.seen("b"));
+            assert_eq!(unread(&app, "b"), 0);
+        }
+    }
+
+    #[test]
+    fn vim_tab_enters_the_chat_about_to_show() {
+        let mut app = vim_opened();
+        plain(&mut app, KeyCode::Char('h'));
+        app.cursor = Some("c:a".into());
+        plain(&mut app, KeyCode::Char('j'));
+        plain(&mut app, KeyCode::Tab);
+        assert_eq!(app.open.as_deref(), Some("b"));
+        assert!(app.normal());
+    }
+
+    #[test]
+    fn vim_preview_leaves_an_edit_alone() {
+        let mut app = vim_opened();
+        let ts = chrono::Utc::now().timestamp();
+        app.msgs.get_mut("a").unwrap().push(msg("a", "mine", ts, json!({"from_me": true, "status": 1})));
+        plain(&mut app, KeyCode::Char('G'));
+        plain(&mut app, KeyCode::Char('e'));
+        assert!(app.msg_menu.editing.is_some());
+        plain(&mut app, KeyCode::Tab);
+        app.cursor = Some("c:a".into());
+        plain(&mut app, KeyCode::Char('j'));
+        app.preview();
+        assert_eq!(app.open.as_deref(), Some("a"));
+        assert!(app.msg_menu.editing.is_some());
+    }
+
+    #[test]
+    fn vim_words_typed_by_habit_delete_nothing() {
+        let ts = chrono::Utc::now().timestamp();
+        for word in ["dale", "de nada", "dll"] {
+            let mut app = vim_opened();
+            app.msgs.get_mut("a").unwrap().push(msg("a", "mine", ts, json!({"from_me": true, "status": 1})));
+            plain(&mut app, KeyCode::Char('G'));
+            for c in word.chars() {
+                plain(&mut app, KeyCode::Char(c));
+            }
+            plain(&mut app, KeyCode::Enter);
+            let mine = app.msgs["a"].iter().find(|m| m.id == "mine").expect("still there");
+            assert_eq!(mine.text, "hi", "{word}");
+        }
+    }
+
+    fn attach(app: &mut App) {
+        app.attach.files.insert(
+            "a".into(),
+            vec![crate::attach::Attachment { key: "k".into(), path: "/nowhere/x.pdf".into(), name: "x.pdf".into(), size: 1, kind: crate::attach::Kind::Document, thumb: None, temp: false }],
+        );
+    }
+
+    #[test]
+    fn enter_and_backspace_on_a_message_leave_the_attachment() {
+        let mut picked = opened();
+        plain(&mut picked, KeyCode::Up);
+        for mut app in [picked, vim_opened()] {
+            attach(&mut app);
+            plain(&mut app, KeyCode::Enter);
+            plain(&mut app, KeyCode::Backspace);
+            assert_eq!(app.attach.files["a"].len(), 1);
+        }
+        let mut app = vim_opened();
+        attach(&mut app);
+        plain(&mut app, KeyCode::Char('i'));
+        plain(&mut app, KeyCode::Backspace);
+        assert!(app.attach.files.get("a").is_none_or(Vec::is_empty));
+    }
+
+    #[test]
+    fn vim_paste_only_in_insert() {
+        let mut app = vim_opened();
+        app.on(Ev::Term(TermEvent::Paste("text".into())));
+        assert_eq!(app.input, "");
+        plain(&mut app, KeyCode::Char('i'));
+        app.on(Ev::Term(TermEvent::Paste("text".into())));
+        assert_eq!(app.input, "text");
+    }
+
+    #[test]
+    fn vim_reacting_through_the_panel_stays_in_normal() {
+        let mut app = vim_opened();
+        draw(&mut app);
+        app.emoji_panel_react(("a".into(), "3".into()));
+        assert!(app.emoji_panel.open);
+        plain(&mut app, KeyCode::Esc);
+        assert!(!app.emoji_panel.open && app.normal());
+    }
+
+    #[test]
+    fn vim_the_picked_message_is_always_on_screen() {
+        let mut app = vim_opened();
+        let list = (0..60).map(|i| msg("a", &format!("m{i}"), i, json!({}))).collect();
+        app.msgs.insert("a".into(), list);
+        draw(&mut app);
+        assert_eq!(app.picked().unwrap().1, "m59");
+        for code in [KeyCode::PageUp, KeyCode::PageUp, KeyCode::PageUp, KeyCode::PageDown, KeyCode::PageDown] {
+            plain(&mut app, code);
+            draw(&mut app);
+            let id = app.picked().unwrap().1;
+            assert!(app.bubbles.iter().any(|h| h.id == id && h.rect.bottom() > app.msgs_area.y && h.rect.y < app.msgs_area.bottom()), "{id}");
+        }
+        assert_ne!(app.picked().unwrap().1, "m59");
+    }
+
+    #[test]
+    fn vim_next_chat_picks_in_it() {
+        let mut app = vim_opened();
+        app.msgs.insert("b".into(), vec![msg("b", "1", 1, json!({})), msg("b", "2", 2, json!({}))]);
+        plain(&mut app, KeyCode::Char('k'));
+        draw(&mut app);
+        app.open_chat("b".into());
+        plain(&mut app, KeyCode::Char('k'));
+        assert_eq!(app.picked(), Some(("b".into(), "1".into())));
+    }
+
+    #[test]
+    fn vim_a_chat_that_takes_no_messages_stays_in_normal() {
+        let mut app = vim_opened();
+        app.chats[0].read_only = "Only admins".into();
+        plain(&mut app, KeyCode::Char('i'));
+        assert!(app.normal());
+        app.focus_input();
+        assert!(app.normal());
+    }
+
+    #[test]
+    fn the_message_box_says_the_mode_only_in_vim_mode() {
+        let mut app = vim_opened();
+        assert!(draw(&mut app).contains("-- NORMAL --"));
+        plain(&mut app, KeyCode::Char('i'));
+        plain(&mut app, KeyCode::Char('x'));
+        assert!(draw(&mut app).contains("-- INSERT --"));
+        app.settings.put(crate::config::VIM_MODE, false);
+        let screen = draw(&mut app);
+        assert!(!screen.contains("-- INSERT --") && !screen.contains("-- NORMAL --"));
+    }
+
+    #[test]
+    fn vim_preview_fetches_no_photos() {
+        let mut app = vim_opened();
+        app.picker = Some(Picker::halfblocks());
+        let photo = json!({"text": "📷 Photo", "media": {"kind": "image", "mime": "image/jpeg", "width": 400, "height": 300}});
+        app.msgs.insert("a".into(), vec![msg("a", "pic", 1, photo)]);
+        plain(&mut app, KeyCode::Char('h'));
+        draw(&mut app);
+        assert!(app.fetched.is_empty());
+        plain(&mut app, KeyCode::Tab);
+        draw(&mut app);
+        assert!(app.fetched.contains(&("a".into(), "pic".into())));
     }
 }

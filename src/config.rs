@@ -65,6 +65,7 @@ pub const PHOTOS: Opt = Opt { key: "sidebar_avatars", label: "Show pictures in t
 pub const RECEIPTS: Opt = Opt { key: "read_receipts", label: "Read receipts", default: true, kind: Kind::Toggle };
 pub const ENTER_SENDS: Opt = Opt { key: "enter_sends", label: "Enter sends the message", default: true, kind: Kind::Toggle };
 pub const TRAY: Opt = Opt { key: "tray", label: "Show the tray icon", default: true, kind: Kind::Toggle };
+pub const VIM_MODE: Opt = Opt { key: "vim_mode", label: "Vim mode", default: false, kind: Kind::Toggle };
 pub const VIDEO_INLINE: Opt = Opt { key: "video_inline", label: "Play videos in the app", default: true, kind: Kind::Toggle };
 /// The interface's language, kept as `language = pt-BR` (or `en`, `es`)
 /// rather than true/false; English when the config doesn't say.
@@ -77,7 +78,7 @@ pub const SECTIONS: &[(&str, &[Opt])] = &[
     ("Language", &[LANGUAGE]),
     ("Sidebar", &[PHOTOS]),
     ("Chats", &[RECEIPTS]),
-    ("Messages", &[ENTER_SENDS, VIDEO_INLINE]),
+    ("Messages", &[ENTER_SENDS, VIM_MODE, VIDEO_INLINE]),
     ("System tray", &[TRAY]),
     ("Updates", &[AUTO_UPDATE]),
 ];
@@ -113,6 +114,12 @@ impl Settings {
 
     pub fn on(&self, o: Opt) -> bool {
         self.0.get(o.key).copied().unwrap_or(o.default)
+    }
+
+    /// A switch for a test, the config left alone.
+    #[cfg(test)]
+    pub fn put(&mut self, o: Opt, on: bool) {
+        self.0.insert(o.key, on);
     }
 
     /// Flips a switch (or cycles the language) here and in the config;

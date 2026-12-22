@@ -20,6 +20,7 @@ type Section = (&'static str, Vec<(&'static str, &'static str)>);
 /// Each key as it's written here: " / " between alternatives, "+" between
 /// keys held together, a space between keys of a list.
 fn sections(app: &App) -> Vec<Section> {
+    let vim = app.vim();
     let (send, newline) =
         if app.settings.on(ENTER_SENDS) { ("Enter", "Shift+Enter / Alt+Enter") } else { ("Shift+Enter / Alt+Enter", "Enter") };
     vec![
@@ -40,11 +41,12 @@ fn sections(app: &App) -> Vec<Section> {
         (
             tr!("Chat"),
             vec![
-                ("Tab / Enter / → / l", tr!("From the list to the messages")),
+                if vim { ("Tab / Enter / → / l", tr!("From the list to the messages")) } else { ("Tab", tr!("From the list to the message")) },
                 ("m", tr!("Chat menu")),
                 ("i", tr!("Contact or group info")),
                 ("I", tr!("Contact or group photo")),
                 ("Esc", tr!("Close the info")),
+                if vim { ("j k", tr!("Show a chat without reading it")) } else { ("Esc", tr!("Close the chat")) },
                 ("a", tr!("Archive or unarchive")),
                 ("p", tr!("Pin or unpin")),
                 ("u", tr!("Mark as read or unread")),
@@ -87,31 +89,54 @@ fn sections(app: &App) -> Vec<Section> {
                 ("↑", tr!("Pick a message, from an empty box")),
                 ("Alt+R", tr!("Reply to the last one; again, to the one before")),
                 ("Esc", tr!("Cancel the reply")),
-                ("Esc", tr!("Normal mode, over the messages")),
+                ("Esc", if vim { tr!("Normal mode, over the messages") } else { tr!("Close the chat") }),
                 ("Tab", tr!("Back to the list")),
             ],
         ),
-        (
-            tr!("Messages (normal mode)"),
-            vec![
-                ("↑ ↓ / k j", tr!("Move between messages")),
-                ("g / G", tr!("Oldest / newest loaded")),
-                ("i / a", tr!("Type a message (insert mode)")),
-                ("Enter", tr!("Open the photo, video, document or place, play the audio")),
-                ("R / Alt+R", tr!("Reply")),
-                ("y / Ctrl+C", tr!("Copy")),
-                ("I", tr!("Message info (yours)")),
-                ("e", tr!("Edit (yours, for 15 minutes)")),
-                ("r", tr!("React")),
-                ("f", tr!("Forward")),
-                ("b", tr!("Download to the Downloads folder")),
-                ("s", tr!("Save its file as…")),
-                ("d / Del", tr!("Delete")),
-                ("m", tr!("Message menu")),
-                ("/", tr!("Search chats and messages")),
-                ("Esc / Tab / h / ←", tr!("To the list")),
-            ],
-        ),
+        if vim {
+            (
+                tr!("Messages (normal mode)"),
+                vec![
+                    ("↑ ↓ / k j", tr!("Move between messages")),
+                    ("g / G", tr!("Oldest / newest loaded")),
+                    ("i / a", tr!("Type a message (insert mode)")),
+                    ("Enter", tr!("Open the photo, video, document or place, play the audio")),
+                    ("R / Alt+R", tr!("Reply")),
+                    ("y / Ctrl+C", tr!("Copy")),
+                    ("I", tr!("Message info (yours)")),
+                    ("e", tr!("Edit (yours, for 15 minutes)")),
+                    ("r", tr!("React")),
+                    ("f", tr!("Forward")),
+                    ("b", tr!("Download to the Downloads folder")),
+                    ("s", tr!("Save its file as…")),
+                    ("d / Del", tr!("Delete")),
+                    ("m", tr!("Message menu")),
+                    ("/", tr!("Search chats and messages")),
+                    ("Esc / Tab / h / ←", tr!("To the list")),
+                ],
+            )
+        } else {
+            (
+                tr!("Picked message"),
+                vec![
+                    ("↑ ↓ / k j", tr!("Move between messages")),
+                    ("g / G", tr!("Oldest / newest loaded")),
+                    ("Enter", tr!("Open the photo, video, document or place, play the audio")),
+                    ("Alt+R", tr!("Reply")),
+                    ("Ctrl+C", tr!("Copy")),
+                    ("i", tr!("Message info (yours)")),
+                    ("E", tr!("Edit (yours, for 15 minutes)")),
+                    ("R", tr!("React")),
+                    ("F", tr!("Forward")),
+                    ("b", tr!("Download to the Downloads folder")),
+                    ("s", tr!("Save its file as…")),
+                    ("Del", tr!("Delete")),
+                    ("m", tr!("Message menu")),
+                    ("Esc", tr!("Back to the message box")),
+                    ("Tab", tr!("To the list")),
+                ],
+            )
+        },
         (
             tr!("Select and forward"),
             vec![

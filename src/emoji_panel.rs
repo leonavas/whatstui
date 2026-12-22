@@ -244,8 +244,11 @@ impl App {
     /// The reaction bar's +: the panel, its emoji a reaction to (chat, id).
     pub fn emoji_panel_react(&mut self, target: (String, String)) {
         self.emoji_panel.open = false;
+        let insert = self.insert;
         self.emoji_panel_toggle();
         if self.emoji_panel.open {
+            // Nothing's typed: back to the mode it was asked from.
+            self.insert = insert;
             self.emoji_panel.react = Some(target);
         }
     }

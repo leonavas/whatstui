@@ -5,7 +5,7 @@
 //! isn't known), and "@todos" for "@all", which the bridge sends as
 //! WhatsApp's mention of everyone.
 
-use crate::app::{App, Focus};
+use crate::app::App;
 use crate::bridge::Member;
 use crate::ui::{box_corners, draw_deco, phone, truncate};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
@@ -86,7 +86,7 @@ impl App {
     /// The rows for what's typed, everyone first; None while it doesn't show.
     fn mention_choices(&mut self) -> Option<Vec<Choice>> {
         let chat = self.open.clone().filter(|c| c.ends_with("@g.us"))?;
-        if self.focus != Focus::Input || !self.insert || self.input_area.height == 0 || self.emoji_panel.open || self.msg_menu.editing.is_some() {
+        if !self.composing() || self.input_area.height == 0 || self.emoji_panel.open || self.msg_menu.editing.is_some() {
             return None;
         }
         let Some((_, q)) = fragment(&self.input, self.caret) else {

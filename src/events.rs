@@ -245,7 +245,7 @@ impl App {
         }
         let conv = self.conv_json(&m.chat);
         let muted = conv["muted"] == true;
-        let seen = self.focused && self.open.as_deref() == Some(m.chat.as_str());
+        let seen = self.seen(&m.chat);
         let notify = !muted && !self.paused() && !seen;
         emit("message.new", json!({ "conversation": conv, "message": message_json(m), "muted": muted, "notify": notify }));
     }

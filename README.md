@@ -105,7 +105,7 @@ The first start shows a QR code: scan it in WhatsApp on your phone, under
 | key | does |
 | --- | --- |
 | `↑` `↓` / `k` `j`, `g` `G` | move through the chats |
-| `Enter` / `→` / `l` | open the chat; its messages get the keys, in normal mode|
+| `Enter` / `→` / `l` | open the chat |
 | `Ctrl+N` / `Ctrl+P` | open the next or previous chat |
 | `Alt+↓` / `Alt+↑` | open the next or previous chat with unread messages |
 | `/`, `Ctrl+K` | search chats, contacts, messages and phone numbers (`Ctrl+K` from anywhere, the message box too) |
@@ -114,14 +114,14 @@ The first start shows a QR code: scan it in WhatsApp on your phone, under
 | `a` `p` `u` `M` `f` `c` `Del` | on the highlighted chat (and in its menu): archive, pin, mark read or unread, mute, favorite, clear, delete (clear and delete ask: the same key again or `Enter` confirms) |
 | `Esc` / `←` | out of the archived chats |
 | `Esc` | close the open chat (from the message box or the list; a reply or an edit is given up first) |
-| `Tab` | between the chat list and the messages    |
+| `Tab` | between the chat list and the message box |
 | `i` | the contact's or group's details |
 | `Space` | play or pause the open chat's last audio |
 | `v` | open the open chat's last video in the viewer |
 | `Space` / `Enter`, `b`, `p`, `o`, `f`, `Esc` / `q` | in the viewer: play or stop the video, save it to your downloads folder, save it and show it in the file manager, open it outside the app, a sticker to or from your favorites, close |
 | `PgUp` `PgDn` | scroll the conversation |
 | `Ctrl+End` | back to the newest message |
-| `Enter` / `Shift+Enter` | send / new line (insert mode)|
+| `Enter` / `Shift+Enter` | send / new line |
 | `Ctrl+←` `Ctrl+→`, `Home` `End`, `Ctrl+W`, `Ctrl+U` | in the message box: a word left or right, start or end, delete the word before, delete everything |
 | `Backspace` in an empty message box | remove the last attachment |
 | `↑` in an empty message box, or in a chat where only admins write | pick a message, starting from the newest; the message box shows what the picked one takes |
@@ -168,24 +168,28 @@ more of them (`Esc` leaves, `Enter` or the trash asks, `Ctrl+C` or the copy butt
 mim**, or **Apagar para todos** when every one picked is yours, about two and
 a half days old at most, and not in the chat with yourself.
 
-## Vim-style modes
+### Vim mode
 
-[#vim-style-modes](#vim-style-modes)
+Off by default: your name › **Configurações** › **Modo vim**, or
+`vim_mode = true` in `~/.config/whatstui/config`. A chat then opens on its
+messages, in **normal mode**, and only takes text in **insert mode**; the
+message box says which one it's in.
 
-The chat's panel has two modes, as in vim. Opening a chat (`Enter`, `→`, `l`, `Tab`) puts you in **normal mode** over its messages; the chat stays open, with its messages, when you go back to the list.
+| key in normal mode | does |
+| --- | --- |
+| `k` `j` / `↑` `↓`, `g` `G` | move between the messages, to the oldest or newest loaded |
+| `i` / `a` | insert mode: type in the message box |
+| `R`, `y`, `d` | reply, copy (the selected text, if there is any), delete (asks, starting on **Cancelar**) |
+| `e`, `r`, `f`, `I`, `b`, `s`, `m`, `Enter` | edit, react, forward, info, download, save as…, menu, open: as on a picked message |
+| `/`, `?` | search, the keyboard shortcuts |
+| `h` / `←` / `Tab` / `Esc` | to the chat list; `l`, `→`, `Enter` or `Tab` come back |
 
-| key (normal mode)                | does                                                                 |
-| -------------------------------- | -------------------------------------------------------------------- |
-| `↑` `↓` / `k` `j`, `g` `G`       | move between messages (oldest / newest)                              |
-| `i` / `a`                        | insert mode: type in the message box                                 |
-| `Enter`                          | open the photo, video, document or place, play the audio             |
-| `R` / `Alt+R`, `y` / `Ctrl+C`    | reply, copy                                                          |
-| `e`, `r`, `f`, `d` / `Del`       | edit (yours), react, forward, delete                                 |
-| `I`, `b`, `s`, `m`               | message info (yours), download, save as…, the message's menu         |
-| `/`, `?`                         | search, the keyboard shortcuts                                       |
-| `Esc` / `Tab` / `h` / `←`        | to the chat list                                                     |
+`Esc` in insert mode goes to normal mode, once a reply or an edit is given up.
 
-From the chat list, `Enter`, `→`, `l` or `Tab` go back to the messages. In insert mode `Esc` goes to normal mode (first giving up a reply or an edit in progress) and `Tab` goes to the list. `↑` in an empty message box also goes to normal mode, on the newest message.
+Moving through the chat list shows each chat you stop on, without `Enter`.
+It's only being looked at: it stays unread, sends no read receipts, still
+notifies and downloads no photos until the keys go to it. The same goes for
+the open chat while you're back on the list, where `Esc` no longer closes it.
 
 ## Photos and videos
 
@@ -248,9 +252,10 @@ commands such as `whatstui open <chat>` and `whatstui pause 1h`. See
 
 It shows a tray icon (StatusNotifierItem) with a dot while chats wait. The
 settings (your name › Configurações) turn it off, and with it the sidebar's
-photos, read receipts, whether Enter sends and the update check; they're kept
-as `key = value` lines in `~/.config/whatstui/config` (`tray`,
-`sidebar_avatars`, `read_receipts`, `enter_sends`, `auto_update`).
+photos, read receipts, whether Enter sends and the update check, and turn on
+vim mode; they're kept as `key = value` lines in `~/.config/whatstui/config`
+(`tray`, `sidebar_avatars`, `read_receipts`, `enter_sends`, `vim_mode`,
+`auto_update`).
 
 ## Colors
 

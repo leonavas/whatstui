@@ -3,7 +3,7 @@
 //! `emojis` crate) and by the current language's names (CLDR's, in
 //! `emoji_<code>.txt`; English needs no file).
 
-use crate::app::{App, Focus};
+use crate::app::App;
 use crate::ui::{box_corners, draw_deco};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
 use ratatui::layout::{Position, Rect};
@@ -197,9 +197,9 @@ fn truncate(s: &str, width: usize) -> String {
 impl App {
     /// Brings the matches up to what's typed; true while the popup shows.
     fn emoji_open(&mut self) -> bool {
-        let p = &mut self.emoji;
         // The emoji panel, open, takes the keys: no popup under it.
-        let shown = self.focus == Focus::Input && self.insert && self.input_area.height > 0 && !self.emoji_panel.open;
+        let shown = self.composing() && self.input_area.height > 0 && !self.emoji_panel.open;
+        let p = &mut self.emoji;
         let Some((_, frag)) = fragment(&self.input, self.caret).filter(|_| shown) else {
             p.dismissed = None;
             return false;

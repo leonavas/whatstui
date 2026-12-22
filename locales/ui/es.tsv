@@ -53,6 +53,7 @@ Attach files	Adjuntar archivos
 Attach menu: document, photos and videos, audio	Menú de adjuntar: documento, fotos y vídeos, audio
 Audio	Audio
 Back to the list	Volver a la lista
+Back to the message box	Volver al cuadro de mensaje
 Bold	Negrita
 Business account	Cuenta de empresa
 By appointment only	Solo con cita
@@ -81,6 +82,7 @@ click here for group info	haz clic para ver la información del grupo
 Click to remove	Haz clic para quitar
 Close	Cerrar
 close	cierra
+Close the chat	Cerrar el chat
 Close the info	Cerrar la información
 Closed	Cerrada
 Closed now	Cerrada ahora
@@ -165,6 +167,7 @@ Forward to the selected	Reenviar a los seleccionados
 Forwarded	Reenviado
 Forwarded many times	Reenviado muchas veces
 Friday	viernes
+From the list to the message	De la lista al mensaje
 GIF · Space or click plays	GIF · Espacio o clic reproduce
 Group	Grupo
 Group info	Información del grupo
@@ -270,6 +273,7 @@ Photos & videos	Fotos y vídeos
 Photos and videos	Fotos y vídeos
 Pick a chat on the left	Elige un chat a la izquierda
 Pick a message, from an empty box	Elegir un mensaje, con el cuadro vacío
+Picked message	Mensaje elegido
 Pin chat	Fijar chat
 Pin or unpin	Fijar o desfijar
 Play or pause the last audio	Reproducir o pausar el último audio
@@ -421,6 +425,7 @@ your photo	tu foto
 {phone} (you)	{phone} (tú)
 {spinner} saving…	{spinner} guardando…
 {who} is typing…	{who} está escribiendo…
+↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back	↑↓ mover · Intro abre · E edita · R reacciona · F reenvía · Del elimina · m menú · Esc atrás
 ↑↓ move · Enter opens · / search · ? shortcuts	↑↓ mover · Intro abre · / buscar · ? atajos
 ↑↓ move · Enter selects · Esc closes	↑↓ mover · Intro selecciona · Esc cierra
 ↻ install	↻ instalar
@@ -441,3 +446,6 @@ From the list to the messages	De la lista a los mensajes
 Normal mode, over the messages	Modo normal, sobre los mensajes
 Messages (normal mode)	Mensajes (modo normal)
 Type a message (insert mode)	Escribir un mensaje (modo inserción)
+Vim mode	Modo vim
+-- NORMAL --	-- NORMAL --
+Show a chat without reading it	Mostrar un chat sin leerlo

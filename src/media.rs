@@ -110,7 +110,7 @@ pub fn draw(f: &mut Frame, app: &mut App, s: &PicSpot, rect: Rect) {
     let Some(picker) = app.picker.as_ref() else { return };
     let font = picker.font_size();
     let cell = (font.width as u32, font.height as u32);
-    if !s.video && s.file.is_empty() {
+    if !s.video && s.file.is_empty() && !app.peeking() {
         app.want_photo(&s.chat, &s.id);
     }
     // Downloading to open outside the app.

@@ -1321,7 +1321,7 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
         }
         app.jump = None;
         // Normal mode: the message gone to is the one picked.
-        if app.focus == Focus::Input && !app.insert && app.msg_menu.pick.is_none() {
+        if app.normal() && app.msg_menu.pick.is_none() {
             app.msg_menu.pick = Some(crate::msgmenu::Pick { chat: jid.clone(), id });
         }
     }
@@ -1485,7 +1485,7 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
 /// The message box: a rounded field, as on WhatsApp Web, with a row of
 /// padding inside and of margin outside, above and below.
 fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
-    let focused = app.focus == Focus::Input && app.insert;
+    let focused = app.focus == Focus::Input && !app.normal();
     let picking = app.picked().is_some();
     let rounded = app.picker.is_some();
     let box_w = (area.width as usize).saturating_sub(2);
@@ -1530,15 +1530,19 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
             vec![Span::styled(" ".repeat(ICONS_W), field)]
         };
         let text = if app.input.is_empty() && i == 0 {
-            let hint = if picking {
-                // Normal mode: what the picked message takes.
+            let hint = if picking && app.vim() {
                 tr!("j/k move · i type · e edit · r react · f forward · d delete · m menu · h back")
+            } else if picking {
+                // What the picked message takes.
+                tr!("↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back")
             } else if focused {
-                tr!("-- INSERT -- · Esc for normal mode")
-            } else if app.focus == Focus::Input {
+                tr!("Type a message")
+            } else if app.normal() {
                 tr!("i to type a message · h back")
-            } else {
+            } else if app.vim() {
                 tr!("Type a message (Tab, then i)")
+            } else {
+                tr!("Type a message (Tab)")
             };
             vec![Span::styled(truncate(hint, width), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::field()))]
         } else {
@@ -1551,7 +1555,19 @@ fn input_box(f: &mut Frame, app: &mut App, area: Rect) {
         spans.push(Span::styled(" ".repeat(pad + 3), field));
         lines.push(Line::from(spans));
     }
-    lines.push(padding);
+    // Vim mode says which one it's in, also with text in the box.
+    let mode = match app.focus == Focus::Input && app.vim() {
+        true if app.normal() => tr!("-- NORMAL --"),
+        true => tr!("-- INSERT -- · Esc for normal mode"),
+        false => "",
+    };
+    if mode.is_empty() {
+        lines.push(padding);
+    } else {
+        let mode = truncate(mode, box_w.saturating_sub(6));
+        let rest = box_w.saturating_sub(4 + mode.width());
+        lines.push(Line::from(vec![Span::styled(" ", edge), Span::styled("  ", field), Span::styled(mode, icon), Span::styled(" ".repeat(rest), field), Span::styled(" ", edge)]));
+    }
     f.render_widget(Paragraph::new(lines), Rect { x, width: box_w as u16, ..area });
     if rounded {
         for (row, col, d) in box_corners(1, n + 2 + strip as usize, 0, box_w, crate::theme::field(), 0) {

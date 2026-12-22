@@ -298,16 +298,16 @@ impl App {
             self.open_menu();
             return self.attach.menu.is_some();
         }
-        if self.focus != Focus::Input {
+        if self.focus != Focus::Input || self.normal() {
             return false;
         }
         match k.code {
             KeyCode::Char('v') if ctrl => self.paste_clipboard(),
-            KeyCode::Backspace if self.input.is_empty() && !self.attached().is_empty() => {
+            KeyCode::Backspace if self.composing() && self.input.is_empty() && !self.attached().is_empty() => {
                 let key = self.attached().last().map(|a| a.key.clone()).unwrap_or_default();
                 self.forget(&key);
             }
-            KeyCode::Enter if self.sends(k) && !self.attached().is_empty() => self.send_files(),
+            KeyCode::Enter if self.composing() && self.sends(k) && !self.attached().is_empty() => self.send_files(),
             _ => return false,
         }
         true
@@ -354,7 +354,7 @@ impl App {
                 self.attach.reading = false;
                 match res {
                     Ok(Clip::Files(v)) => self.add_files(chat, v),
-                    Ok(Clip::Text(s)) if self.open.as_ref() == Some(&chat) && self.focus == Focus::Input => self.insert(&s),
+                    Ok(Clip::Text(s)) if self.open.as_ref() == Some(&chat) && self.focus == Focus::Input && !self.normal() => self.insert(&s),
                     Ok(Clip::Text(_)) => {}
                     Ok(Clip::Empty) => self.note(tr!("Nothing to paste.")),
                     Err(e) => self.note(e),
