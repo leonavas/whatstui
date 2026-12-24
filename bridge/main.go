@@ -547,7 +547,7 @@ func (b *Bridge) handle(raw any) {
 	case *events.ChatPresence:
 		chat := b.norm(e.Chat).String()
 		emit(map[string]any{
-			"t": "typing", "chat": chat,
+			"t": "typing", "chat": chat, "from": b.norm(e.Sender).String(),
 			"who": b.senderName(b.norm(e.Sender), ""),
 			"on":  e.State == types.ChatPresenceComposing,
 		})

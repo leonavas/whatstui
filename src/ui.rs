@@ -1263,8 +1263,8 @@ fn conversation(f: &mut Frame, app: &mut App, area: Rect) {
     let indent = cells.map_or(1, |(w, _)| w + 3);
     let name = display_name(&app.name_of(&jid).unwrap_or_else(|| phone(&jid)), &jid);
     let number = phone(&jid);
-    let sub = match app.typing.get(&jid) {
-        Some((who, _)) if group => Span::styled(tr!("{who} is typing…", who = who), Style::new().fg(green())),
+    let sub = match app.typing.get(&jid).and_then(|who| who.last()) {
+        Some((_, who, _)) if group => Span::styled(tr!("{who} is typing…", who = who), Style::new().fg(green())),
         Some(_) => Span::styled(tr!("typing…"), Style::new().fg(green())),
         None if jid == "0@s.whatsapp.net" => Span::styled(tr!("Official WhatsApp account"), Style::new().fg(crate::theme::meta_in())),
         None if group => Span::styled(tr!("click here for group info"), Style::new().fg(crate::theme::meta_in())),

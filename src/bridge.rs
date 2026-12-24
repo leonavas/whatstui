@@ -311,7 +311,8 @@ pub enum Event {
     },
     /// Messages deleted for you, here or on another device.
     Removed { chat: String, ids: Vec<String> },
-    Typing { chat: String, who: String, on: bool },
+    /// `from`, the JID of who's typing (or stopped), `who` their name.
+    Typing { chat: String, from: String, who: String, on: bool },
     Search {
         query: String,
         #[serde(default)]

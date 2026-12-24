@@ -15,6 +15,8 @@ use std::time::{Duration, Instant};
 /// How far a wheel notch goes: lines of messages, rows of chats.
 const WHEEL_LINES: usize = 6;
 const WHEEL_CHATS: usize = 3;
+/// How long "typing…" shows without another word of it.
+const TYPING: Duration = Duration::from_secs(15);
 
 #[derive(PartialEq)]
 pub enum Phase {
@@ -218,7 +220,8 @@ pub struct App {
     pub side_offset: usize,
     /// Keep the cursor on screen (off while the wheel scrolls the sidebar).
     pub follow: bool,
-    pub typing: HashMap<String, (String, Instant)>,
+    /// Who's typing in each chat, as (JID, name, since), the last to start last.
+    pub typing: HashMap<String, Vec<(String, String, Instant)>>,
     pub sync: Option<u32>,
     pub notice: Option<(String, Instant)>,
     pub quit: bool,
@@ -459,7 +462,11 @@ impl App {
 
     pub fn tick(&mut self) {
         self.select_tick();
-        self.typing.retain(|_, (_, at)| at.elapsed() < Duration::from_secs(6));
+        // WhatsApp doesn't always say they stopped.
+        self.typing.retain(|_, who| {
+            who.retain(|(_, _, at)| at.elapsed() < TYPING);
+            !who.is_empty()
+        });
         if self.notice.as_ref().is_some_and(|(_, at)| at.elapsed() > Duration::from_secs(6)) {
             self.notice = None;
         }
@@ -945,11 +952,10 @@ impl App {
                     c.unread = 0;
                 }
             }
-            Event::Typing { chat, who, on } => {
+            Event::Typing { chat, from, who, on } => {
+                self.stopped_typing(&chat, &from);
                 if on {
-                    self.typing.insert(chat, (who, Instant::now()));
-                } else {
-                    self.typing.remove(&chat);
+                    self.typing.entry(chat).or_default().push((from, who, Instant::now()));
                 }
             }
             Event::Search { query, contacts, messages, number } => {
@@ -1016,6 +1022,15 @@ impl App {
         }
     }
 
+    fn stopped_typing(&mut self, chat: &str, jid: &str) {
+        if let Some(who) = self.typing.get_mut(chat) {
+            who.retain(|(j, ..)| j != jid);
+            if who.is_empty() {
+                self.typing.remove(chat);
+            }
+        }
+    }
+
     /// A new message, or a new version of one (sent → delivered, edited, deleted).
     fn upsert(&mut self, m: Msg, new: bool) {
         // Read as it arrives only while it's in front of you.
@@ -1035,7 +1050,7 @@ impl App {
             }
         }
         if !m.from_me {
-            self.typing.remove(&m.chat);
+            self.stopped_typing(&m.chat, &m.sender);
         }
         match self.chats.iter_mut().find(|c| c.jid == m.chat) {
             Some(c) => {
@@ -2100,6 +2115,21 @@ mod tests {
 
     fn unread(app: &App, jid: &str) -> u32 {
         app.chat(jid).unwrap().unread
+    }
+
+    #[test]
+    fn in_a_group_one_who_stops_typing_leaves_the_others() {
+        let mut app = opened();
+        let typing = |app: &mut App, from: &str, on: bool| app.on_bridge(Event::Typing { chat: "a".into(), from: from.into(), who: from.into(), on });
+        let who = |app: &App| app.typing.get("a").map(|l| l.iter().map(|(j, ..)| j.clone()).collect::<Vec<_>>()).unwrap_or_default();
+        typing(&mut app, "ana", true);
+        typing(&mut app, "bia", true);
+        typing(&mut app, "bia", false);
+        assert_eq!(who(&app), ["ana"]);
+        app.on_bridge(Event::Message { msg: msg("a", "4", 4, json!({"sender": "bia"})), new: true });
+        assert_eq!(who(&app), ["ana"]);
+        app.on_bridge(Event::Message { msg: msg("a", "5", 5, json!({"sender": "ana"})), new: true });
+        assert!(app.typing.is_empty());
     }
 
     #[test]
