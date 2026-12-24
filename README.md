@@ -235,6 +235,11 @@ A chat read on the phone stops being unread here, with read receipts on or
 off, and edits made on the phone change their message here too. Business
 chats you haven't saved go by their verified name, as on WhatsApp Web.
 
+In a chat with disappearing messages, each leaves on time here too, with its
+file and the quotes of it, unless it was kept in the chat, and what you send
+there carries the timer. Turning the timer on or off is done on the phone.
+Messages stored before v0.10.0 stay.
+
 Calls show in their chat, centered, and as the chat's last message in the
 list: voice or video, and how they went (missed, declined, answered on
 another device, or how long they lasted). They're heard live and taken from

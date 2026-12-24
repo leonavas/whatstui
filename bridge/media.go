@@ -47,6 +47,8 @@ type outFile struct {
 	after string
 	// The message it replies to.
 	quote *quoting
+	// When it leaves, in a chat with disappearing messages; 0 otherwise.
+	expires int64
 }
 
 var (
@@ -105,6 +107,7 @@ func (b *Bridge) sendFile(c Cmd) {
 	if o.quote = b.quoting(c.Chat, c.Reply); o.quote != nil {
 		setContext(o.msg, o.quote.ctx)
 	}
+	o.expires = b.outgoingDeadline(c.Chat, o.msg, o.ts)
 	b.storeFile(o, 0)
 	fileOnce.Do(func() {
 		go func() {
@@ -121,8 +124,8 @@ func (b *Bridge) storeFile(o outFile, status int) {
 	text, _ := textOf(o.msg)
 	m := &Msg{Chat: o.cmd.Chat, ID: o.id, Sender: b.me().String(), SenderName: tr("You"), FromMe: true, TS: o.ts, Text: text, Status: status}
 	quote, quoteFrom, quoteID := o.quote.cols()
-	b.db.Exec(`INSERT INTO messages (chat, id, sender, from_me, ts, text, quote, quote_from, quote_id, status) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT (chat, id) DO UPDATE SET text = excluded.text`, m.Chat, m.ID, m.Sender, m.TS, m.Text, quote, quoteFrom, quoteID, status)
+	b.db.Exec(`INSERT INTO messages (chat, id, sender, from_me, ts, text, quote, quote_from, quote_id, status, expires_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (chat, id) DO UPDATE SET text = excluded.text`, m.Chat, m.ID, m.Sender, m.TS, m.Text, quote, quoteFrom, quoteID, status, o.expires)
 	b.quote(m, o.quote)
 	// No keys yet: it plays from the copy in the cache until it's uploaded.
 	m.Media, _ = mediaOf(o.msg)

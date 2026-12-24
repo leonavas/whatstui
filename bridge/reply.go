@@ -73,9 +73,11 @@ func (b *Bridge) quote(m *Msg, q *quoting) {
 	m.Quote = withMentions(m.Quote, b.mentions(m.Quote, map[string]*Mention{}))
 }
 
-// setContext puts the context on a media message's part.
+// setContext puts the context on a text or on a media message's part.
 func setContext(m *waE2E.Message, ci *waE2E.ContextInfo) {
 	switch {
+	case m.ExtendedTextMessage != nil:
+		m.ExtendedTextMessage.ContextInfo = ci
 	case m.ImageMessage != nil:
 		m.ImageMessage.ContextInfo = ci
 	case m.VideoMessage != nil:

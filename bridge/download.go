@@ -228,7 +228,10 @@ func (b *Bridge) storeMedia(chat, id string, md *Media, part *waE2E.Message, waC
 	}
 	var blob []byte
 	if part != nil {
-		blob, _ = proto.Marshal(part)
+		// Without its context: what it replied to isn't kept twice.
+		bare := proto.Clone(part).(*waE2E.Message)
+		setContext(bare, nil)
+		blob, _ = proto.Marshal(bare)
 	}
 	defer func() {
 		if part != nil && takeRecovery(chat, id) {
@@ -558,6 +561,10 @@ func (b *Bridge) downloadNow(chat, id string, auto bool) {
 	err = b.fetch(chat, part, path)
 	switch {
 	case err == nil:
+		if !b.stillHere(chat, id) {
+			os.Remove(path)
+			return
+		}
 		done()
 	case auto:
 		logf("download %s (auto): %v", id, err)
@@ -658,6 +665,13 @@ func mediaCap(part *waE2E.Message, dl whatsmeow.DownloadableMessage) int64 {
 		}
 	}
 	return n
+}
+
+// stillHere is false for a message that left (disappeared, was deleted)
+// while its media came.
+func (b *Bridge) stillHere(chat, id string) bool {
+	var one int
+	return b.db.QueryRow(`SELECT 1 FROM messages WHERE chat = ? AND id = ?`, chat, id).Scan(&one) == nil
 }
 
 func (b *Bridge) askReupload(chat, id, path string, part *waE2E.Message, waChat, waSender string, fromMe bool) error {

@@ -36,6 +36,7 @@ import (
 	"go.mau.fi/whatsmeow/types/events"
 	waLog "go.mau.fi/whatsmeow/util/log"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 // Msg is one message as the TUI sees it.
@@ -238,6 +239,10 @@ CREATE TABLE IF NOT EXISTS messages (
 	forwarded INTEGER NOT NULL DEFAULT 0,
 	-- A call's Call, as JSON; empty for the rest.
 	call TEXT NOT NULL DEFAULT '',
+	-- When a disappearing message leaves, 0 for the rest; kept in the chat,
+	-- it stays.
+	expires_at INTEGER NOT NULL DEFAULT 0,
+	kept INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (chat, id)
 );
 CREATE INDEX IF NOT EXISTS messages_chat_ts ON messages (chat, ts);
@@ -351,9 +356,12 @@ func main() {
 		`messages ADD COLUMN quote_id TEXT NOT NULL DEFAULT ''`,
 		`messages ADD COLUMN forwarded INTEGER NOT NULL DEFAULT 0`,
 		`messages ADD COLUMN call TEXT NOT NULL DEFAULT ''`,
+		`messages ADD COLUMN expires_at INTEGER NOT NULL DEFAULT 0`,
+		`messages ADD COLUMN kept INTEGER NOT NULL DEFAULT 0`,
 	} {
 		db.Exec(`ALTER TABLE ` + col)
 	}
+	db.Exec(`CREATE INDEX IF NOT EXISTS messages_expiry ON messages (expires_at) WHERE expires_at > 0`)
 
 	b := &Bridge{cli: whatsmeow.NewClient(device, newLog("wa", "INFO")), db: db, dir: dir, avatars: make(chan avatarReq, 4096), actions: make(chan Cmd, 64), bizDue: make(chan struct{}, 1)}
 	// whatsmeow's context logger, for the favorites' version (see favLog):
@@ -369,6 +377,8 @@ func main() {
 	if b.cli.Store.ID == nil {
 		b.wipe()
 	}
+	b.expireMessages()
+	go b.expiryLoop()
 	go b.flushChats()
 	go b.sweep()
 	go b.chatActions()
@@ -513,7 +523,7 @@ func (b *Bridge) handle(raw any) {
 	case *events.HistorySync:
 		b.historySync(e)
 	case *events.Message:
-		if m := b.message(e, 1); m != nil {
+		if m := b.message(e, 1, 0); m != nil {
 			if m.Media != nil {
 				m.Media.picture(m.Chat, m.ID, m.part)
 			}
@@ -665,7 +675,8 @@ func skip(chat types.JID) bool {
 
 // message stores a received (or history) message and returns it, or nil
 // when there's nothing to show. Edits and deletions update the stored one.
-func (b *Bridge) message(e *events.Message, status int) *Msg {
+// expires is the deadline a history sync gives it, 0 when it says none.
+func (b *Bridge) message(e *events.Message, status int, expires int64) *Msg {
 	chat := b.norm(e.Info.Chat)
 	if skip(chat) {
 		return nil
@@ -684,6 +695,10 @@ func (b *Bridge) message(e *events.Message, status int) *Msg {
 		b.react(chat.String(), id, sender, rm.GetText(), ts)
 		return b.load(chat.String(), id)
 	}
+	if k := e.Message.GetKeepInChatMessage(); k != nil {
+		b.keep(chat.String(), k.GetKey().GetID(), k.GetKeepType())
+		return nil
+	}
 	pm := e.Message.GetProtocolMessage()
 	if sm := e.Message.GetSecretEncryptedMessage(); sm != nil {
 		if pm = b.sealedEdit(e, sm); pm == nil {
@@ -692,6 +707,12 @@ func (b *Bridge) message(e *events.Message, status int) *Msg {
 	}
 	if pm != nil {
 		switch pm.GetType() {
+		case waE2E.ProtocolMessage_EPHEMERAL_SETTING:
+			// A group's comes with its info (syncGroups).
+			if chat.Server != types.GroupServer && (e.Info.IsFromMe || b.sameSender(chat.String(), e.Info.Sender)) {
+				b.setDisappearing(chat.String(), pm.GetEphemeralExpiration(), pm.GetEphemeralSettingTimestamp())
+			}
+			return nil
 		case waE2E.ProtocolMessage_REVOKE, waE2E.ProtocolMessage_MESSAGE_EDIT:
 			if !b.mayMutate(e, pm) {
 				return nil
@@ -738,8 +759,24 @@ func (b *Bridge) message(e *events.Message, status int) *Msg {
 	if keep != "" {
 		text = keep
 	}
+	ci := contextOf(e.Message)
+	ts := e.Info.Timestamp.Unix()
+	timer := ci.GetExpiration()
+	if timer > 0 && chat.Server != types.GroupServer {
+		b.setDisappearing(chat.String(), timer, ci.GetEphemeralSettingTimestamp())
+	}
+	if timer == 0 && e.IsEphemeral {
+		timer = b.disappearing(chat.String()).Seconds
+	}
+	expires = earlierDeadline(expires, messageDeadline(ts, timer))
+	if e.SourceWebMsg.GetKeepInChat().GetKeepType() == waE2E.KeepType_KEEP_FOR_ALL {
+		expires = 0
+	}
+	if expires > 0 && expires <= time.Now().Unix() {
+		return nil
+	}
 	quote, quoteFrom, quoteID := "", "", ""
-	if ci := contextOf(e.Message); ci.GetQuotedMessage() != nil {
+	if ci.GetQuotedMessage() != nil {
 		quote, _ = textOf(ci.GetQuotedMessage())
 		quoteID = ci.GetStanzaID()
 		if j, err := types.ParseJID(ci.GetParticipant()); err == nil && !j.IsEmpty() {
@@ -757,17 +794,18 @@ func (b *Bridge) message(e *events.Message, status int) *Msg {
 	}
 	var had int
 	m.fresh = b.db.QueryRow(`SELECT 1 FROM messages WHERE chat = ? AND id = ?`, m.Chat, m.ID).Scan(&had) != nil
-	_, err := b.db.Exec(`INSERT INTO messages (chat, id, sender, push_name, from_me, ts, text, quote, quote_from, quote_id, status, wa_sender, card)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	_, err := b.db.Exec(`INSERT INTO messages (chat, id, sender, push_name, from_me, ts, text, quote, quote_from, quote_id, status, wa_sender, card, expires_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (chat, id) DO UPDATE SET text = excluded.text, status = max(status, excluded.status), card = excluded.card,
 			quote_from = CASE WHEN quote_from = '' THEN excluded.quote_from ELSE quote_from END,
-			quote_id = CASE WHEN quote_id = '' THEN excluded.quote_id ELSE quote_id END`,
-		m.Chat, m.ID, m.Sender, e.Info.PushName, m.FromMe, m.TS, m.Text, m.Quote, m.QuoteFrom, m.QuoteID, m.Status, e.Info.Sender.ToNonAD().String(), card)
+			quote_id = CASE WHEN quote_id = '' THEN excluded.quote_id ELSE quote_id END,
+			expires_at = CASE WHEN expires_at = 0 THEN excluded.expires_at ELSE expires_at END`,
+		m.Chat, m.ID, m.Sender, e.Info.PushName, m.FromMe, m.TS, m.Text, m.Quote, m.QuoteFrom, m.QuoteID, m.Status, e.Info.Sender.ToNonAD().String(), card, expires)
 	if err != nil {
 		return nil
 	}
 	// Forwarded, and how many times over: the label over its bubble.
-	if ci := contextOf(e.Message); ci.GetIsForwarded() {
+	if ci.GetIsForwarded() {
 		m.Forwarded = max(int(ci.GetForwardingScore()), 1)
 		b.db.Exec(`UPDATE messages SET forwarded = ? WHERE chat = ? AND id = ?`, m.Forwarded, m.Chat, m.ID)
 	}
@@ -829,22 +867,24 @@ func (b *Bridge) sealedEdit(e *events.Message, sm *waE2E.SecretEncryptedMessage)
 	return pm
 }
 
+// contextOf is a message's context (the reply it is, its @s, whether it
+// was forwarded), whatever kind it is.
 func contextOf(m *waE2E.Message) *waE2E.ContextInfo {
-	switch {
-	case m.GetExtendedTextMessage() != nil:
-		return m.GetExtendedTextMessage().GetContextInfo()
-	case m.GetImageMessage() != nil:
-		return m.GetImageMessage().GetContextInfo()
-	case m.GetVideoMessage() != nil:
-		return m.GetVideoMessage().GetContextInfo()
-	case m.GetAudioMessage() != nil:
-		return m.GetAudioMessage().GetContextInfo()
-	case m.GetStickerMessage() != nil:
-		return m.GetStickerMessage().GetContextInfo()
-	case m.GetDocumentMessage() != nil:
-		return m.GetDocumentMessage().GetContextInfo()
+	if m == nil {
+		return nil
 	}
-	return nil
+	var ci *waE2E.ContextInfo
+	m.ProtoReflect().Range(func(fd protoreflect.FieldDescriptor, v protoreflect.Value) bool {
+		if fd.Kind() != protoreflect.MessageKind {
+			return true
+		}
+		if x, ok := v.Message().Interface().(interface{ GetContextInfo() *waE2E.ContextInfo }); ok && x.GetContextInfo() != nil {
+			ci = x.GetContextInfo()
+			return false
+		}
+		return true
+	})
+	return ci
 }
 
 func withCaption(label, caption string) string {
@@ -923,7 +963,7 @@ func (b *Bridge) historySync(e *events.HistorySync) {
 			logf("recover: on-demand %s: %d messages", conv.GetID(), len(conv.GetMessages()))
 			for _, hm := range conv.GetMessages() {
 				if evt, err := b.cli.ParseWebMessage(jid, hm.GetMessage()); err == nil {
-					b.message(evt, 1)
+					b.message(evt, 1, historyDeadline(hm.GetMessage(), evt.Info.Timestamp.Unix()))
 				}
 			}
 			continue
@@ -959,6 +999,7 @@ func (b *Bridge) historySync(e *events.HistorySync) {
 				read_only = excluded.read_only, wa_jid = excluded.wa_jid, marked = excluded.marked`,
 			chat.String(), conv.GetName(), int64(conv.GetConversationTimestamp()), unread,
 			int64(conv.GetPinned()), conv.GetArchived(), mute, readOnly, jid.ToNonAD().String(), marked)
+		b.setDisappearing(chat.String(), conv.GetEphemeralExpiration(), conv.GetEphemeralSettingTimestamp())
 		for _, hm := range conv.GetMessages() {
 			web := hm.GetMessage()
 			evt, err := b.cli.ParseWebMessage(jid, web)
@@ -986,7 +1027,7 @@ func (b *Bridge) historySync(e *events.HistorySync) {
 			case s == 3:
 				status = 2
 			}
-			b.message(evt, status)
+			b.message(evt, status, historyDeadline(web, evt.Info.Timestamp.Unix()))
 			// On its chat too, now that the row is there.
 			b.setBizName(chat.String(), biz)
 			// Who got and read it, for its info.
@@ -1082,6 +1123,7 @@ func (b *Bridge) syncGroups() {
 	me, myLID := b.me(), b.cli.Store.GetLID().ToNonAD()
 	joined := map[string]bool{}
 	for _, g := range groups {
+		b.setDisappearing(g.JID.String(), g.DisappearingTimer, time.Now().Unix())
 		readOnly := ""
 		if g.IsAnnounce {
 			readOnly = adminsOnly
@@ -1399,8 +1441,9 @@ func (b *Bridge) send(chat, text, reply string) {
 	}
 	m.Mentions = b.mentions(text, map[string]*Mention{})
 	quote, quoteFrom, quoteID := q.cols()
-	b.db.Exec(`INSERT INTO messages (chat, id, sender, from_me, ts, text, quote, quote_from, quote_id, status) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 0)`,
-		chat, id, m.Sender, m.TS, text, quote, quoteFrom, quoteID)
+	expires := b.outgoingDeadline(chat, out, m.TS)
+	b.db.Exec(`INSERT INTO messages (chat, id, sender, from_me, ts, text, quote, quote_from, quote_id, status, expires_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, 0, ?)`,
+		chat, id, m.Sender, m.TS, text, quote, quoteFrom, quoteID, expires)
 	b.db.Exec(`INSERT INTO chats (jid, last_ts) VALUES (?, ?) ON CONFLICT (jid) DO UPDATE SET last_ts = excluded.last_ts`, chat, m.TS)
 	b.quote(m, q)
 	emit(map[string]any{"t": "message", "msg": m})

@@ -139,8 +139,9 @@ func (b *Bridge) forward(chat string, ids, to []string) {
 			id := b.cli.GenerateMessageID()
 			msg := f.build()
 			text, _ := textOf(msg)
-			b.db.Exec(`INSERT INTO messages (chat, id, sender, from_me, ts, text, status, forwarded) VALUES (?, ?, ?, 1, ?, ?, 0, ?)`,
-				t, id, me, now, text, f.score+1)
+			expires := b.outgoingDeadline(t, msg, now)
+			b.db.Exec(`INSERT INTO messages (chat, id, sender, from_me, ts, text, status, forwarded, expires_at) VALUES (?, ?, ?, 1, ?, ?, 0, ?, ?)`,
+				t, id, me, now, text, f.score+1, expires)
 			if md, part := mediaOf(msg); md != nil {
 				b.storeMedia(t, id, md, part, jid.String(), me)
 				// The file already here plays in the new bubble without a download.

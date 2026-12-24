@@ -56,27 +56,27 @@ func change(kind waE2E.ProtocolMessage_Type, id string, edited *waE2E.Message) *
 // In a group, only its author changes a message, whoever knows its id.
 func TestOnlyTheAuthorChangesAMessage(t *testing.T) {
 	b := testBridge(t)
-	b.message(incoming(group, ana, "1", words("hi")), 1)
+	b.message(incoming(group, ana, "1", words("hi")), 1, 0)
 	text := func() string { return b.load(group.String(), "1").Text }
 
-	b.message(incoming(group, bia, "x", change(waE2E.ProtocolMessage_MESSAGE_EDIT, "1", words("forged"))), 1)
-	b.message(incoming(group, bia, "1", words("forged")), 1)
+	b.message(incoming(group, bia, "x", change(waE2E.ProtocolMessage_MESSAGE_EDIT, "1", words("forged"))), 1, 0)
+	b.message(incoming(group, bia, "1", words("forged")), 1, 0)
 	if text() != "hi" {
 		t.Fatalf("someone else changed it: %q", text())
 	}
-	b.message(incoming(group, ana, "y", change(waE2E.ProtocolMessage_MESSAGE_EDIT, "1", words("hello"))), 1)
+	b.message(incoming(group, ana, "y", change(waE2E.ProtocolMessage_MESSAGE_EDIT, "1", words("hello"))), 1, 0)
 	if text() != "hello"+editedMark {
 		t.Fatalf("its author's edit: %q", text())
 	}
-	b.message(incoming(group, ana, "1", words("hi")), 1)
+	b.message(incoming(group, ana, "1", words("hi")), 1, 0)
 	if text() != "hello"+editedMark {
 		t.Fatalf("an older copy undid the edit: %q", text())
 	}
-	b.message(incoming(group, ana, "z", change(waE2E.ProtocolMessage_REVOKE, "1", nil)), 1)
+	b.message(incoming(group, ana, "z", change(waE2E.ProtocolMessage_REVOKE, "1", nil)), 1, 0)
 	if !isRevoked(text()) {
 		t.Fatalf("its author's deletion: %q", text())
 	}
-	b.message(incoming(group, ana, "1", words("hi")), 1)
+	b.message(incoming(group, ana, "1", words("hi")), 1, 0)
 	if !isRevoked(text()) {
 		t.Fatalf("a deleted message came back: %q", text())
 	}
