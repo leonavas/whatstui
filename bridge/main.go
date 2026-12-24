@@ -1251,7 +1251,7 @@ func (b *Bridge) flushChats() {
 // groups we're in and the contacts we know stay out until someone writes.
 func (b *Bridge) chats() []Chat {
 	// Cleared ones stay, empty, as on the phone.
-	rows, err := b.db.Query(`SELECT c.jid, c.name, c.last_ts, c.unread, c.marked, c.pinned, c.archived, c.mute_until, c.read_only, c.favorite, c.verified,
+	rows, err := b.db.Query(`SELECT c.jid, c.name, COALESCE(m.ts, c.last_ts), c.unread, c.marked, c.pinned, c.archived, c.mute_until, c.read_only, c.favorite, c.verified,
 		COALESCE(m.text, ''), COALESCE(m.from_me, 0), COALESCE(m.status, 0), COALESCE(m.sender, ''), COALESCE(m.push_name, ''), COALESCE(m.call, '')
 		FROM chats c LEFT JOIN messages m ON m.rowid = (
 			SELECT rowid FROM messages WHERE chat = c.jid ORDER BY ts DESC LIMIT 1)
