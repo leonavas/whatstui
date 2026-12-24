@@ -690,6 +690,12 @@ func (b *Bridge) message(e *events.Message, status int) *Msg {
 		}
 	}
 	if pm != nil {
+		switch pm.GetType() {
+		case waE2E.ProtocolMessage_REVOKE, waE2E.ProtocolMessage_MESSAGE_EDIT:
+			if !b.mayMutate(e, pm) {
+				return nil
+			}
+		}
 		var text string
 		switch pm.GetType() {
 		case waE2E.ProtocolMessage_REVOKE:
@@ -723,6 +729,13 @@ func (b *Bridge) message(e *events.Message, status int) *Msg {
 	sender := b.norm(e.Info.Sender)
 	if e.Info.IsFromMe {
 		sender = b.me()
+	}
+	keep, ok := b.mayReplace(chat.String(), e.Info.ID, sender, e.Info.IsFromMe)
+	if !ok {
+		return nil
+	}
+	if keep != "" {
+		text = keep
 	}
 	quote, quoteFrom, quoteID := "", "", ""
 	if ci := contextOf(e.Message); ci.GetQuotedMessage() != nil {
