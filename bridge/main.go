@@ -360,6 +360,7 @@ func main() {
 	// each app state mutation logged at debug, zerolog's lowest by default.
 	b.ctx = zerolog.New(favLog{b}).Level(zerolog.DebugLevel).WithContext(ctx)
 	b.cli.BackgroundEventCtx = b.ctx
+	b.cli.SetMediaHTTPClient(mediaHTTPClient())
 	b.cli.AppStateDebugLogs = true
 	// Pins, archives, mutes and favorites also from the first full sync, not
 	// only from the changes after it.
@@ -1176,18 +1177,18 @@ var picClient = &http.Client{Timeout: 60 * time.Second}
 const maxPicture = 16 << 20
 
 func download(url, path string) error {
-	resp, err := picClient.Get(url)
-	if err != nil {
+	data, err := fetchPicture(path, avatarRule, func(f whatsmeow.File) error {
+		resp, err := picClient.Get(url)
+		if err != nil {
+			return err
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("HTTP %d", resp.StatusCode)
+		}
+		_, err = io.Copy(f, resp.Body)
 		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxPicture+1))
-	if err == nil && len(data) > maxPicture {
-		err = errors.New("picture too large")
-	}
+	})
 	if err != nil {
 		return err
 	}

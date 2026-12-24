@@ -23,6 +23,10 @@ pub struct Spot {
     pub cell: (u32, u32),
 }
 
+/// For mpv: only the file it's given. What was received may be a playlist,
+/// or point at other files or URLs.
+pub const SELF_CONTAINED: [&str; 3] = ["--ytdl=no", "--load-unsafe-playlists=no", "--access-references=no"];
+
 pub struct Video {
     /// mpv playing inside the terminal, and what: the window plays it if
     /// that fails.
@@ -52,6 +56,7 @@ impl Video {
         // stays the TUI's. Its screen is left as it is (no alternate screen,
         // no clearing), and the picture goes over the viewer's cells.
         cmd.args(["--no-config", "--no-terminal", "--really-quiet", "--idle=no", "--keep-open=no", "--osd-level=0", "--osc=no"])
+            .args(SELF_CONTAINED)
             .args(["--vo=kitty", "--vo-kitty-alt-screen=no", "--vo-kitty-config-clear=no", "--sws-scaler=fast-bilinear"])
             .arg(format!("--vo-kitty-left={}", x + 1))
             .arg(format!("--vo-kitty-top={}", y + 1))
@@ -149,7 +154,7 @@ pub fn external(path: &str, gif: bool) -> Result<(), String> {
 /// main thread, as `links::open` does.
 fn window(path: &str, gif: bool) -> std::io::Result<()> {
     let mut cmd = Command::new("mpv");
-    cmd.args(["--no-terminal", "--really-quiet", "--force-window=immediate", "--keep-open=no"]);
+    cmd.args(["--no-terminal", "--really-quiet", "--force-window=immediate", "--keep-open=no"]).args(SELF_CONTAINED);
     if let Some(name) = Path::new(path).file_name() {
         cmd.arg(tr!("--title=Video · {name}", name =  name.to_string_lossy()));
     }

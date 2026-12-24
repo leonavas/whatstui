@@ -82,7 +82,7 @@ func (p *Place) shown(chat, id string, thumb []byte) {
 	if _, err := os.Stat(path); err == nil {
 		touch(path)
 		p.Thumb = path
-	} else if len(thumb) > 0 && os.MkdirAll(filepath.Dir(path), 0o700) == nil && os.WriteFile(path, thumb, 0o600) == nil {
+	} else if saveThumb(path, thumb) {
 		p.Thumb = path
 	}
 }

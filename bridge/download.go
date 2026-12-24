@@ -11,10 +11,12 @@ import (
 	"errors"
 	"io"
 	"mime"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -125,27 +127,66 @@ func (md *Media) picture(chat, id string, part *waE2E.Message) {
 	default:
 		return
 	}
-	t := path + ".thumb.jpg"
-	if _, err := os.Stat(t); err == nil || (len(thumb) > 0 && writeFile(t, thumb) == nil) {
+	if t := path + ".thumb.jpg"; saveThumb(t, thumb) {
 		md.Thumb = t
 	}
 }
 
+// One poster at a time, and not again for a video it failed on.
+var (
+	posterMu     sync.Mutex
+	posterFailed sync.Map
+)
+
 // poster puts a sharper picture of a downloaded video in its bubble than
 // the small one its message carries: a frame, through ffmpeg when it's there.
 func poster(chat, id, path string) {
+	posterMu.Lock()
+	defer posterMu.Unlock()
 	out := path + ".frame.jpg"
 	if _, err := os.Stat(out); err == nil {
 		return
 	}
+	if _, failed := posterFailed.Load(out); failed {
+		return
+	}
+	in, ok := videoInput(path)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 	tmp := out + ".tmp"
-	err := exec.Command("ffmpeg", "-v", "error", "-y", "-i", path, "-vf", "thumbnail=30,scale='min(720,iw)':-2",
-		"-frames:v", "1", "-f", "mjpeg", tmp).Run()
+	args := append([]string{"-v", "error", "-nostdin", "-y", "-max_pixels", strconv.Itoa(maxPixels)}, in...)
+	err := exec.CommandContext(ctx, "ffmpeg", append(args, "-vf", "scale='min(720,iw)':-2,thumbnail=30",
+		"-frames:v", "1", "-f", "mjpeg", tmp)...).Run()
 	if err != nil || os.Rename(tmp, out) != nil {
 		os.Remove(tmp)
+		posterFailed.Store(out, true)
 		return
 	}
 	emit(map[string]any{"t": "thumb", "chat": chat, "id": id, "path": out})
+}
+
+// videoInput is ffmpeg's input for a video kept to one self-contained
+// file: MP4/QuickTime (ftyp) or Matroska/WebM (EBML) from its first bytes,
+// read only by those demuxers and only through the file protocol.
+// Playlists, concat lists and the like would open other files or URLs.
+// False for any other container.
+func videoInput(path string) ([]string, bool) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, false
+	}
+	defer f.Close()
+	head := make([]byte, 8)
+	if _, err := io.ReadFull(f, head); err != nil {
+		return nil, false
+	}
+	if string(head[4:8]) != "ftyp" && !bytes.Equal(head[:4], []byte{0x1a, 0x45, 0xdf, 0xa3}) {
+		return nil, false
+	}
+	return []string{"-protocol_whitelist", "file", "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm", "-i", "file:" + path}, true
 }
 
 func downloadable(m *waE2E.Message) whatsmeow.DownloadableMessage {
@@ -514,7 +555,7 @@ func (b *Bridge) downloadNow(chat, id string, auto bool) {
 		}
 		return
 	}
-	err = b.fetch(part, path)
+	err = b.fetch(chat, part, path)
 	switch {
 	case err == nil:
 		done()
@@ -532,27 +573,91 @@ func (b *Bridge) downloadNow(chat, id string, auto bool) {
 	}
 }
 
-func (b *Bridge) fetch(part *waE2E.Message, path string) error {
+// Media downloads, three at a time: photos on screen ask for theirs as
+// they scroll by. Media refused once (too large, not what it says it is)
+// isn't fetched again until the bridge restarts.
+var (
+	fetchSem = make(chan struct{}, 3)
+	rejected sync.Map
+)
+
+func (b *Bridge) fetch(chat string, part *waE2E.Message, path string) error {
+	if _, bad := rejected.Load(path); bad {
+		return errRefused
+	}
+	dl := downloadable(part)
+	if dl == nil {
+		return errors.New("missing media")
+	}
+	fetchSem <- struct{}{}
+	defer func() { <-fetchSem }()
 	ctx, cancel := context.WithTimeout(b.ctx, 2*time.Minute)
 	defer cancel()
-	dl := downloadable(part)
-	var data []byte
-	var err error
+	get := func(f whatsmeow.File) error { return b.cli.DownloadToFile(ctx, dl, f) }
 	// WhatsApp's own announcements (the official account) carry no path,
 	// only a public static URL, still encrypted with the message's key.
 	if st, ok := dl.(interface{ GetStaticURL() string }); ok && dl.GetDirectPath() == "" && st.GetStaticURL() != "" {
-		data, err = b.cli.DangerousInternals().DownloadAndDecrypt(ctx, st.GetStaticURL(), dl.GetMediaKey(), whatsmeow.GetMediaType(dl), dl.GetFileEncSHA256(), dl.GetFileSHA256())
-	} else {
-		data, err = b.cli.Download(ctx, dl)
+		u, err := url.Parse(st.GetStaticURL())
+		if err != nil || !officialMediaURL(u) || chat != types.PSAJID.String() {
+			return errors.New("untrusted static media source")
+		}
+		ctx = context.WithValue(ctx, officialMedia{}, true)
+		get = func(f whatsmeow.File) error {
+			data, err := b.cli.DangerousInternals().DownloadAndDecrypt(ctx, st.GetStaticURL(), dl.GetMediaKey(), whatsmeow.GetMediaType(dl), dl.GetFileEncSHA256(), dl.GetFileSHA256())
+			if err == nil {
+				_, err = f.Write(data)
+			}
+			return err
+		}
 	}
+	err := fetchInto(path, part, dl, get)
+	if errors.Is(err, errRefused) {
+		rejected.Store(path, true)
+	}
+	return err
+}
+
+// fetchInto leaves what get brings at path, whole or not at all: a picture
+// within its rule, the rest as sent, up to the size its message says.
+func fetchInto(path string, part *waE2E.Message, dl whatsmeow.DownloadableMessage, get func(whatsmeow.File) error) error {
+	if r, ok := pictureRuleOf(part); ok {
+		data, err := fetchPicture(path, r, get)
+		if err != nil {
+			return err
+		}
+		return writeFile(path, data)
+	}
+	f, err := createTemp(path)
 	if err != nil {
 		return err
 	}
-	// A document is kept as sent: the TUI never draws it.
-	if part.GetDocumentMessage() != nil {
-		return writeRaw(path, data)
+	defer os.Remove(f.Name())
+	defer f.Close()
+	if err = get(&cappedFile{f: f, max: mediaCap(part, dl)}); err != nil {
+		return err
 	}
-	return writeFile(path, data)
+	if err = f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+// mediaCap is the most bytes a download may bring: the size its message
+// says, plus encryption's padding and MAC; WhatsApp's 2 GB when it says
+// none, and less for audio, whose bubble shows a length, not a size.
+func mediaCap(part *waE2E.Message, dl whatsmeow.DownloadableMessage) int64 {
+	const most = 2 << 30
+	n := int64(most)
+	if l, ok := dl.(interface{ GetFileLength() uint64 }); ok && l.GetFileLength() > 0 && l.GetFileLength() < most {
+		n = int64(l.GetFileLength()) + 64<<10
+	}
+	if a := part.GetAudioMessage(); a != nil {
+		n = min(n, 256<<20)
+		if a.GetPTT() {
+			n = min(n, 64<<20)
+		}
+	}
+	return n
 }
 
 func (b *Bridge) askReupload(chat, id, path string, part *waE2E.Message, waChat, waSender string, fromMe bool) error {
@@ -606,7 +711,7 @@ func (b *Bridge) mediaRetry(e *events.MediaRetry) {
 	if blob, err := proto.Marshal(r.part); err == nil {
 		b.db.Exec(`UPDATE media SET proto = ? WHERE chat = ? AND id = ?`, blob, r.chat, r.id)
 	}
-	if err := b.fetch(r.part, r.path); err != nil {
+	if err := b.fetch(r.chat, r.part, r.path); err != nil {
 		logf("download %s after retry: %v", r.id, err)
 		mediaFailed(r.chat, r.id, unavailable)
 		return

@@ -134,9 +134,12 @@ func flowButton(name, params string) Button {
 	return b
 }
 
+// maxCardButtons is as many as WhatsApp's cards have.
+const maxCardButtons = 10
+
 func (c *laidOut) add(b Button) {
 	b.Text = strings.TrimSpace(b.Text)
-	if b.Text != "" {
+	if b.Text != "" && len(c.card.Buttons) < maxCardButtons {
 		c.card.Buttons = append(c.card.Buttons, b)
 	}
 }

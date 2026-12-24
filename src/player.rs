@@ -80,6 +80,7 @@ impl Player {
         let _ = std::fs::remove_file(&self.sock);
         let child = Command::new("mpv")
             .args(["--no-video", "--no-terminal", "--force-window=no", "--idle=no"])
+            .args(crate::video::SELF_CONTAINED)
             .arg(format!("--input-ipc-server={}", self.sock.display()))
             .arg(format!("--start={start:.2}"))
             .arg("--")
