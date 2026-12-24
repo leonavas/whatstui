@@ -647,6 +647,9 @@ func (b *Bridge) senderName(j types.JID, push string) string {
 		return n
 	}
 	if push != "" {
+		if j.IsBot() {
+			return push
+		}
 		return "~" + push
 	}
 	if j.Server == types.DefaultUserServer {
@@ -938,6 +941,9 @@ func textOf(m *waE2E.Message) (string, bool) {
 		return m.GetListResponseMessage().GetTitle(), true
 	case m.GetInteractiveResponseMessage().GetBody().GetText() != "":
 		return m.GetInteractiveResponseMessage().GetBody().GetText(), true
+	case m.GetRichResponseMessage() != nil:
+		t := richText(m.GetRichResponseMessage())
+		return t, t != ""
 	}
 	return "", false
 }
@@ -1281,6 +1287,8 @@ func (b *Bridge) chats() []Chat {
 				c.Name = tr("You (message yourself)")
 			} else if n := b.contactName(jid); n != "" {
 				c.Name = n
+			} else if c.Name == "" && jid.IsBot() {
+				c.Name = b.quoteName(c.JID)
 			} else if c.Name == "" {
 				c.Name = b.senderName(jid, "")
 			}
@@ -1675,7 +1683,12 @@ func (b *Bridge) profile(chat string) {
 		}
 		p["push_name"] = c.PushName
 		verified := ""
-		if info, err := b.cli.GetUserInfo(ctx, []types.JID{jid}); err != nil {
+		if jid.IsBot() {
+			// WhatsApp has no user info for bots: their push name is all.
+			if n := b.quoteName(chat); n != "" {
+				p["name"] = n
+			}
+		} else if info, err := b.cli.GetUserInfo(ctx, []types.JID{jid}); err != nil {
 			logf("user info %s: %v", jid, err)
 		} else {
 			for _, u := range info {
