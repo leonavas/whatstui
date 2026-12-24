@@ -258,7 +258,7 @@ open outside	abrir fuera
 Open outside the app	Abrir fuera de la app
 Open the chat	Abrir el chat
 Open the last video	Abrir el último vídeo
-Open the photo, video, document or place, play the audio	Abrir la foto, el vídeo, el documento o el lugar, reproducir el audio
+Open the photo, video, document, place or poll's votes, play the audio	Abrir la foto, el video, el documento, el lugar o los votos de la encuesta, reproducir el audio
 open.call	Abierta
 open.menu	Abrir
 opens {when}at {time}	abre {when}a las {time}
@@ -328,6 +328,8 @@ second	segundo
 seconds	segundos
 Select and forward	Seleccionar y reenviar
 Select messages	Seleccionar mensajes
+Select one	Selecciona una opción
+Select one or more	Selecciona una o más opciones
 Select or deselect the message	Seleccionar o deseleccionar el mensaje
 Select the chat, when forwarding	Seleccionar el chat, al reenviar
 Send	Enviar
@@ -428,6 +430,7 @@ your photo	tu foto
 ↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back	↑↓ mover · Intro abre · E edita · R reacciona · F reenvía · Del elimina · m menú · Esc atrás
 ↑↓ move · Enter opens · / search · ? shortcuts	↑↓ mover · Intro abre · / buscar · ? atajos
 ↑↓ move · Enter selects · Esc closes	↑↓ mover · Intro selecciona · Esc cierra
+↑↓ move · Enter votes · Esc closes	↑↓ mover · Intro vota · Esc cierra
 ↻ install	↻ instalar
 ↻ restart	↻ reiniciar
 🎤 Audio	🎤 Audio
@@ -447,5 +450,6 @@ Normal mode, over the messages	Modo normal, sobre los mensajes
 Messages (normal mode)	Mensajes (modo normal)
 Type a message (insert mode)	Escribir un mensaje (modo inserción)
 Vim mode	Modo vim
+View votes	Ver votos
 -- NORMAL --	-- NORMAL --
 Show a chat without reading it	Mostrar un chat sin leerlo

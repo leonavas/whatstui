@@ -100,7 +100,7 @@ fn sections(app: &App) -> Vec<Section> {
                     ("↑ ↓ / k j", tr!("Move between messages")),
                     ("g / G", tr!("Oldest / newest loaded")),
                     ("i / a", tr!("Type a message (insert mode)")),
-                    ("Enter", tr!("Open the photo, video, document or place, play the audio")),
+                    ("Enter", tr!("Open the photo, video, document, place or poll's votes, play the audio")),
                     ("R / Alt+R", tr!("Reply")),
                     ("y / Ctrl+C", tr!("Copy")),
                     ("I", tr!("Message info (yours)")),
@@ -121,7 +121,7 @@ fn sections(app: &App) -> Vec<Section> {
                 vec![
                     ("↑ ↓ / k j", tr!("Move between messages")),
                     ("g / G", tr!("Oldest / newest loaded")),
-                    ("Enter", tr!("Open the photo, video, document or place, play the audio")),
+                    ("Enter", tr!("Open the photo, video, document, place or poll's votes, play the audio")),
                     ("Alt+R", tr!("Reply")),
                     ("Ctrl+C", tr!("Copy")),
                     ("i", tr!("Message info (yours)")),

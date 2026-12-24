@@ -85,6 +85,8 @@ enum Act {
     SaveAs,
     /// A shared place, in Google Maps.
     Maps,
+    /// A poll's votes, and voting with the keys.
+    Votes,
     /// "Dados da mensagem": who got and read one of yours.
     Info,
     Sep,
@@ -314,6 +316,7 @@ pub(crate) fn plain(m: &Msg) -> String {
     match &m.media {
         Some(_) => t.split_once(" · ").map(|(_, c)| c.to_string()).unwrap_or_default(),
         None if revoked(m) => String::new(),
+        None if m.poll.is_some() => m.poll.as_ref().map(|p| p.name.clone()).unwrap_or_default(),
         None => t.to_string(),
     }
 }
@@ -328,6 +331,7 @@ fn label(a: Act) -> (&'static str, &'static str) {
         Act::Download => (DOWNLOAD, tr!("Download")),
         Act::SaveAs => (SAVE_AS, tr!("Save as…")),
         Act::Maps => (MAP_PIN, tr!("Open in Maps")),
+        Act::Votes => (crate::poll::ICON, tr!("View votes")),
         Act::Info => (INFO, tr!("Message info")),
         Act::Delete => (TRASH, tr!("Delete")),
         Act::Sep => ("", ""),
@@ -373,6 +377,7 @@ impl App {
             && m.media.is_none()
             && m.card.is_none()
             && m.call.is_none()
+            && m.poll.is_none()
             && !revoked(m)
             && chrono::Utc::now().timestamp() - m.ts < EDIT_SECS
             && self.writable(chat)
@@ -401,6 +406,9 @@ impl App {
         }
         if m.place.as_ref().is_some_and(|p| !p.url.is_empty()) {
             v.push(Act::Maps);
+        }
+        if m.poll.is_some() {
+            v.push(Act::Votes);
         }
         if m.from_me && m.status > 0 && m.call.is_none() && !revoked(m) && !self.self_chat(chat) {
             v.push(Act::Info);
@@ -463,6 +471,7 @@ impl App {
                     crate::links::open(&url);
                 }
             }
+            Act::Votes => self.open_poll(p.chat, p.id),
             Act::Info => self.open_msg_info(p.chat, p.id),
             Act::React => {
                 let anchor = self.bubbles.iter().find(|h| h.id == p.id).map(|h| Rect { height: 1, ..h.rect });
@@ -732,6 +741,7 @@ impl App {
             PickKey::Move(d) => self.pick_move(d),
             PickKey::Edge(last) => self.pick_edge(&chat, last),
             PickKey::Open if acts.contains(&Act::Maps) => self.msg_act(popup(Act::Maps), Act::Maps),
+            PickKey::Open if acts.contains(&Act::Votes) => self.msg_act(popup(Act::Votes), Act::Votes),
             PickKey::Leave => self.msg_menu.pick = None,
             PickKey::ToList => {
                 self.msg_menu.pick = None;

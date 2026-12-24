@@ -32,6 +32,7 @@ mod msginfo;
 mod msgmenu;
 mod photo;
 mod player;
+mod poll;
 mod privacy;
 mod react;
 mod save;

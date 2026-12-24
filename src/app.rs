@@ -301,6 +301,8 @@ pub struct App {
     pub mention: crate::mention::Picker,
     /// "Dados da mensagem": who got and read one of yours.
     pub msg_info: Option<crate::msginfo::Info>,
+    /// A poll's votes, open over the conversation.
+    pub poll_view: Option<crate::poll::View>,
     /// The emoji panel the smiley opens.
     pub emoji_panel: crate::emoji_panel::Panel,
     /// Files attached to the message box, and the clip's menu.
@@ -409,6 +411,7 @@ impl App {
             emoji: Default::default(),
             mention: Default::default(),
             msg_info: None,
+            poll_view: None,
             emoji_panel: crate::emoji_panel::Panel::load(),
             attach: Default::default(),
             drafts: Default::default(),
@@ -1290,7 +1293,7 @@ impl App {
             return;
         }
         // The account menu's and dialogs' first: they cover everything.
-        if self.account_key(k) || self.msg_info_key(k) || self.chat_menu_key(k) || self.msg_menu_key(k) {
+        if self.account_key(k) || self.msg_info_key(k) || self.poll_key(k) || self.chat_menu_key(k) || self.msg_menu_key(k) {
             return;
         }
         // The emoji panel's and popup's keys come first, their Esc before the info panel's.
@@ -1677,7 +1680,7 @@ impl App {
         if matches!(m.kind, MouseEventKind::Down(_)) {
             self.text_sel.clear();
         }
-        if self.viewer_mouse(m) || self.photo_mouse(m) || self.who_mouse(m) || self.msg_info_mouse(m) || self.chat_menu_mouse(m) || self.account_mouse(m) || self.msg_menu_mouse(m) || self.emoji_panel_mouse(m) || self.emoji_click(m) || self.mention_click(m) || self.attach_mouse(m) || self.react_mouse(m) {
+        if self.viewer_mouse(m) || self.photo_mouse(m) || self.who_mouse(m) || self.msg_info_mouse(m) || self.poll_mouse(m) || self.chat_menu_mouse(m) || self.account_mouse(m) || self.msg_menu_mouse(m) || self.emoji_panel_mouse(m) || self.emoji_click(m) || self.mention_click(m) || self.attach_mouse(m) || self.react_mouse(m) {
             return;
         }
         if self.divider_mouse(m) {
@@ -1748,6 +1751,9 @@ impl App {
             }
             MouseEventKind::Down(MouseButton::Left) if self.msgs_area.contains(at) && self.msg_links.iter().any(|(r, _)| r.contains(at)) => {
                 if let Some((_, url)) = self.msg_links.iter().find(|(r, _)| r.contains(at)).cloned() {
+                    if let Some(link) = url.strip_prefix(crate::poll::LINK) {
+                        return self.poll_click(link);
+                    }
                     match url.strip_prefix(crate::markup::MENTION) {
                         // "@todos" is nobody in particular.
                         Some("") => {}
@@ -2130,6 +2136,28 @@ mod tests {
         assert_eq!(who(&app), ["ana"]);
         app.on_bridge(Event::Message { msg: msg("a", "5", 5, json!({"sender": "ana"})), new: true });
         assert!(app.typing.is_empty());
+    }
+
+    #[test]
+    fn a_poll_shows_its_votes_and_enter_opens_who_voted() {
+        let mut app = opened();
+        let poll = json!({"text": "📊 Lunch?", "poll": {"name": "Lunch?", "options": [
+            {"name": "Pizza", "count": 1, "by": [{"jid": "ana@s.whatsapp.net", "name": "Ana"}]}, {"name": "Sushi"}]}});
+        app.on_bridge(Event::Message { msg: msg("a", "p", 9, poll), new: true });
+        let screen = draw(&mut app);
+        assert!(screen.contains("  Lunch?") && screen.contains("Pizza") && !screen.contains("Ana"), "{screen}");
+        let at = |app: &App, link: &str| app.msg_links.iter().find(|(_, l)| l == link).map(|(r, _)| *r);
+        assert!(at(&app, "wa-poll:1:p").is_some());
+        plain(&mut app, KeyCode::Up);
+        plain(&mut app, KeyCode::Enter);
+        let screen = draw(&mut app);
+        assert!(screen.contains("▸") && screen.contains("Ana"), "{screen}");
+        plain(&mut app, KeyCode::Esc);
+        assert!(app.poll_view.is_none());
+        draw(&mut app);
+        let r = at(&app, "wa-poll::p").unwrap();
+        app.mouse(MouseEvent { kind: MouseEventKind::Down(MouseButton::Left), column: r.x, row: r.y, modifiers: KeyModifiers::NONE });
+        assert!(app.poll_view.is_some());
     }
 
     #[test]

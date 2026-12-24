@@ -66,6 +66,8 @@ type Msg struct {
 	Place *Place `json:"place,omitempty"`
 	// A call, voice or video, and how it went; nil for the rest.
 	Call *Call `json:"call,omitempty"`
+	// A poll and its votes; nil for the rest.
+	Poll *Poll `json:"poll,omitempty"`
 	// 0 pending, 1 sent, 2 delivered, 3 read.
 	Status int `json:"status"`
 	// Forwarded, how many times over (WhatsApp's forwarding score); 0 when not.
@@ -129,6 +131,8 @@ type Cmd struct {
 	Everyone bool     `json:"everyone"`
 	// forward: the chats the messages (IDs, of Chat) go to.
 	To []string `json:"to"`
+	// vote: the poll's options picked, by name; none takes your vote back.
+	Options []string `json:"options"`
 	// send, send_file: the message it replies to, if any.
 	Reply string `json:"reply"`
 }
@@ -243,6 +247,8 @@ CREATE TABLE IF NOT EXISTS messages (
 	-- it stays.
 	expires_at INTEGER NOT NULL DEFAULT 0,
 	kept INTEGER NOT NULL DEFAULT 0,
+	-- A poll's Poll, as JSON, without its votes; empty for the rest.
+	poll TEXT NOT NULL DEFAULT '',
 	PRIMARY KEY (chat, id)
 );
 CREATE INDEX IF NOT EXISTS messages_chat_ts ON messages (chat, ts);
@@ -268,6 +274,16 @@ CREATE TABLE IF NOT EXISTS reactions (
 	emoji TEXT NOT NULL,
 	ts INTEGER NOT NULL,
 	PRIMARY KEY (chat, id, sender)
+);
+-- One vote per poll and voter: the SHA-256 of each option picked, in hex,
+-- with commas between; empty once it's taken back.
+CREATE TABLE IF NOT EXISTS votes (
+	chat TEXT NOT NULL,
+	id TEXT NOT NULL,
+	voter TEXT NOT NULL,
+	options TEXT NOT NULL,
+	ts INTEGER NOT NULL,
+	PRIMARY KEY (chat, id, voter)
 );
 -- Who got, read and played your messages, and when (the first time of
 -- each, 0 until then): the message's info.
@@ -358,6 +374,7 @@ func main() {
 		`messages ADD COLUMN call TEXT NOT NULL DEFAULT ''`,
 		`messages ADD COLUMN expires_at INTEGER NOT NULL DEFAULT 0`,
 		`messages ADD COLUMN kept INTEGER NOT NULL DEFAULT 0`,
+		`messages ADD COLUMN poll TEXT NOT NULL DEFAULT ''`,
 	} {
 		db.Exec(`ALTER TABLE ` + col)
 	}
@@ -455,6 +472,8 @@ func (b *Bridge) commands() {
 			go b.send(c.Chat, c.Text, c.Reply)
 		case "react":
 			go b.sendReaction(c.Chat, c.ID, c.Text)
+		case "vote":
+			go b.sendVote(c.Chat, c.ID, c.Options)
 		case "edit":
 			go b.edit(c.Chat, c.ID, c.Text)
 		case "delete_msgs":
@@ -593,7 +612,7 @@ func (b *Bridge) me() types.JID {
 // downloads. For a logout, from here or from the phone, and for a start
 // without a session, so a new one never shows the last one's chats.
 func (b *Bridge) wipe() {
-	for _, t := range []string{"chats", "messages", "media", "reactions", "receipts", "places", "fav_stickers", "meta"} {
+	for _, t := range []string{"chats", "messages", "media", "reactions", "votes", "receipts", "places", "fav_stickers", "meta"} {
 		b.db.Exec("DELETE FROM " + t)
 	}
 	b.db.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -698,6 +717,10 @@ func (b *Bridge) message(e *events.Message, status int, expires int64) *Msg {
 		b.react(chat.String(), id, sender, rm.GetText(), ts)
 		return b.load(chat.String(), id)
 	}
+	// A vote changes the poll it's on.
+	if pu := e.Message.GetPollUpdateMessage(); pu != nil {
+		return b.pollUpdate(e, chat, pu)
+	}
 	if k := e.Message.GetKeepInChatMessage(); k != nil {
 		b.keep(chat.String(), k.GetKey().GetID(), k.GetKeepType())
 		return nil
@@ -729,6 +752,7 @@ func (b *Bridge) message(e *events.Message, status int, expires int64) *Msg {
 				text = revokedMine
 			}
 			b.db.Exec(`DELETE FROM media WHERE chat = ? AND id = ?`, chat.String(), pm.GetKey().GetID())
+			b.dropPoll(chat.String(), pm.GetKey().GetID())
 		case waE2E.ProtocolMessage_MESSAGE_EDIT:
 			t, ok := textOf(pm.GetEditedMessage())
 			if !ok {
@@ -836,6 +860,14 @@ func (b *Bridge) message(e *events.Message, status int, expires int64) *Msg {
 		m.Media, m.part = md, part
 	}
 	m.Place = b.storePlace(m.Chat, m.ID, e.Message)
+	if m.Poll = pollOf(e.Message); m.Poll != nil {
+		b.db.Exec(`UPDATE messages SET poll = ? WHERE chat = ? AND id = ?`, pollJSON(m.Poll), m.Chat, m.ID)
+		// The votes it comes with from the phone (a history sync, a resend).
+		for _, pu := range e.SourceWebMsg.GetPollUpdates() {
+			b.vote(m.Chat, m.ID, b.reactionSender(chat, pu.GetPollUpdateMessageKey()), pu.GetVote().GetSelectedOptions(), pu.GetSenderTimestampMS()/1000)
+		}
+		b.withVotes([]Msg{*m})
+	}
 	m.SenderName = b.senderName(sender, e.Info.PushName)
 	m.QuoteName = b.quoteName(m.QuoteFrom)
 	seen := map[string]*Mention{}
@@ -928,10 +960,8 @@ func textOf(m *waE2E.Message) (string, bool) {
 		return tr("📍 Location"), true
 	case m.GetLiveLocationMessage() != nil:
 		return tr("📍 Live location"), true
-	case m.GetPollCreationMessage() != nil:
-		return "📊 " + m.GetPollCreationMessage().GetName(), true
-	case m.GetPollCreationMessageV3() != nil:
-		return "📊 " + m.GetPollCreationMessageV3().GetName(), true
+	case pollOf(m) != nil:
+		return "📊 " + pollOf(m).Name, true
 	// Answers to a business's buttons and lists: what was picked.
 	case m.GetTemplateButtonReplyMessage().GetSelectedDisplayText() != "":
 		return m.GetTemplateButtonReplyMessage().GetSelectedDisplayText(), true
@@ -1328,7 +1358,7 @@ func (b *Bridge) load(chat, id string) *Msg {
 
 func (b *Bridge) query(where string, args ...any) []Msg {
 	// Media's columns don't clash with what callers filter on: chat and id are the join's.
-	rows, err := b.db.Query(`SELECT chat, id, sender, push_name, from_me, ts, text, quote, quote_from, quote_id, status, card, forwarded, call,
+	rows, err := b.db.Query(`SELECT chat, id, sender, push_name, from_me, ts, text, quote, quote_from, quote_id, status, card, forwarded, call, poll,
 		COALESCE(kind, ''), COALESCE(mime, ''), COALESCE(seconds, 0), COALESCE(ptt, 0), proto
 		FROM messages LEFT JOIN media USING (chat, id) `+where, args...)
 	if err != nil {
@@ -1342,9 +1372,9 @@ func (b *Bridge) query(where string, args ...any) []Msg {
 		var m Msg
 		var push string
 		var md Media
-		var card, call string
+		var card, call, poll string
 		var blob []byte
-		if rows.Scan(&m.Chat, &m.ID, &m.Sender, &push, &m.FromMe, &m.TS, &m.Text, &m.Quote, &m.QuoteFrom, &m.QuoteID, &m.Status, &card, &m.Forwarded, &call, &md.Kind, &md.Mime, &md.Seconds, &md.PTT, &blob) != nil {
+		if rows.Scan(&m.Chat, &m.ID, &m.Sender, &push, &m.FromMe, &m.TS, &m.Text, &m.Quote, &m.QuoteFrom, &m.QuoteID, &m.Status, &card, &m.Forwarded, &call, &poll, &md.Kind, &md.Mime, &md.Seconds, &md.PTT, &blob) != nil {
 			continue
 		}
 		if md.Kind != "" {
@@ -1359,6 +1389,7 @@ func (b *Bridge) query(where string, args ...any) []Msg {
 			m.Call = &Call{}
 			json.Unmarshal([]byte(call), m.Call)
 		}
+		m.Poll = pollFrom(poll)
 		key := m.Sender + "\x00" + push
 		if n, ok := names[key]; ok {
 			m.SenderName = n
@@ -1382,6 +1413,7 @@ func (b *Bridge) query(where string, args ...any) []Msg {
 	rows.Close()
 	b.withReactions(out)
 	b.withPlaces(out)
+	b.withVotes(out)
 	return out
 }
 

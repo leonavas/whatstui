@@ -782,6 +782,7 @@ fn main_view(f: &mut Frame, app: &mut App, area: Rect) {
     crate::react::draw_who(f, app);
     crate::msgmenu::draw(f, app);
     crate::msginfo::draw(f, app);
+    crate::poll::draw(f, app);
     crate::emoji::draw(f, app);
     crate::mention::draw(f, app);
     crate::emoji_panel::draw(f, app);
@@ -1937,7 +1938,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
         let text = match &place {
             Some((t, _)) => t.as_str(),
             None if media.is_some() => crate::media::caption(m),
-            None => m.text.as_str(),
+            None => m.poll.as_ref().map_or(m.text.as_str(), |p| p.name.as_str()),
         };
         // Links underlined in their color, on every row they wrap onto.
         let link = Style::new().fg(if m.from_me { link_out() } else { crate::theme::link_in() }).bg(bg).add_modifier(Modifier::UNDERLINED);
@@ -1961,7 +1962,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
         } else {
             // WhatsApp's formatting, its markers hidden: the rows' widths are what's shown.
             let mention = Style::new().fg(if m.from_me { link_out() } else { green() }).bg(bg);
-            let looks = crate::markup::Looks { base: body, link, mention, shade: if m.from_me { code_out() } else { crate::theme::code_in() }, dim: meta_fg };
+            let looks = crate::markup::Looks { base: if m.poll.is_some() { body.add_modifier(Modifier::BOLD) } else { body }, link, mention, shade: if m.from_me { code_out() } else { crate::theme::code_in() }, dim: meta_fg };
             let (text, mut at) = crate::markup::mentions(text, &m.mentions);
             // A place's name is the link to it.
             if let (Some((_, n)), Some(p)) = (&place, &m.place) {
@@ -1991,7 +1992,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
             pieces.extend(found.into_iter().map(|(r, c, w, url)| (rows.len() + r, c, w, url)));
             glyphs = map.into_iter().enumerate().map(|(r, cells)| (rows.len() + r, cells.into_iter().filter(|c| c.2 < len).collect())).collect();
             // A place's name and address aren't its text: nothing there to select.
-            if place.is_some() {
+            if place.is_some() || m.poll.is_some() {
                 glyphs.clear();
             }
             let n_text = text.len();
@@ -2005,10 +2006,21 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
             n_text += r.len();
             rows.extend(r);
         }
+        // A poll's options, votes and bars under the question; the time goes
+        // on a row of its own.
+        if let Some(p) = &m.poll {
+            let (r, hits) = crate::poll::bubble(p, &m.id, wrap, body, meta);
+            pieces.extend(hits.into_iter().map(|(row, c, w, link)| (rows.len() + row, c, w, link)));
+            rows.extend(r);
+            n_text = 0;
+        }
         // Its buttons, each under a rule, centered: an icon and the label.
-        let buttons: Vec<(String, String)> = card
+        let mut buttons: Vec<(String, String)> = card
             .map(|c| c.buttons.iter().map(|b| (truncate(&format!("{} {}", button_icon(&b.kind, &b.url), b.text), inner), b.url.clone())).collect())
             .unwrap_or_default();
+        if m.poll.is_some() {
+            buttons.push((truncate(&format!("{} {}", crate::poll::ICON, tr!("View votes")), inner), format!("{}:{}", crate::poll::LINK, m.id)));
+        }
 
         let mut footer = vec![Span::styled(t.format("%H:%M").to_string(), meta)];
         let (tick_text, tick_color) = ticks(m.status);

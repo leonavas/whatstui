@@ -127,7 +127,7 @@ The first start shows a QR code: scan it in WhatsApp on your phone, under
 | `↑` in an empty message box, or in a chat where only admins write | pick a message, starting from the newest; the message box shows what the picked one takes |
 | `↑` `↓` / `k` `j` on a picked message | move to the one before or after (the conversation scrolls to keep it on screen; `↓` past the newest goes back to the box) |
 | `g` `G` / `Home` `End` on a picked message | to the oldest or newest loaded |
-| `Enter`, `Alt+R`, `Ctrl+C`, `i`, `E`, `R`, `F`, `b`, `s`, `Del`, `m` on a picked message | open its photo, video, document (in its app) or place (in Maps) or play its audio, reply, copy, its info (yours), edit it (yours, within 15 minutes; `Esc` gives up), react, forward, save its file to your downloads folder, save it where you choose, delete, its menu |
+| `Enter`, `Alt+R`, `Ctrl+C`, `i`, `E`, `R`, `F`, `b`, `s`, `Del`, `m` on a picked message | open its photo, video, document (in its app), place (in Maps) or poll's votes or play its audio, reply, copy, its info (yours), edit it (yours, within 15 minutes; `Esc` gives up), react, forward, save its file to your downloads folder, save it where you choose, delete, its menu |
 | `Esc` / `Tab` on a picked message | back to the message box / to the chat list |
 | `Alt+R` | reply to the chat's last message; again, to the one before (`Esc` gives up) |
 | `Ctrl+B` / `Ctrl+I` | bold / italic (`Alt+B` / `Alt+I` where the terminal keeps them) |
@@ -210,6 +210,16 @@ buttons open in the browser.
 
 A shared place shows the small map the phone sent, its name and address; a
 click on the map or the name opens it in Google Maps.
+
+A poll shows its options, each with its votes and a bar of their share. A
+click on one votes for it, or takes the vote back; **Ver votos** (or `Enter`
+on the picked message) lists who voted for what, and there `↑` `↓` pick an
+option and `Enter` or `Space` votes. Polls that came before v0.10.0 show only
+their question.
+
+What others send is bounded before anything opens it: downloads stop at the
+size their message says, pictures keep to a limit of bytes and pixels, and
+`mpv` and `ffmpeg` read only the received file, never what it points to.
 
 Downloads are kept in `~/.cache/whatstui/media/`: what isn't seen in 7
 days goes, and over 900 MB the media seen longest ago goes first (it

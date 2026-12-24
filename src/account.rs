@@ -380,6 +380,7 @@ impl App {
         self.cursor = None;
         self.archived = false;
         self.chat_menu.popup = None;
+        self.poll_view = None;
         self.profile = None;
         self.close_viewer();
         self.saves = Default::default();

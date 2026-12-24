@@ -81,6 +81,9 @@ pub struct Msg {
     /// A call, voice or video, and how it went; its text is the list's label.
     #[serde(default)]
     pub call: Option<Call>,
+    /// A poll and its votes.
+    #[serde(default)]
+    pub poll: Option<Poll>,
     /// Forwarded, how many times over (WhatsApp's score); 0 when not.
     #[serde(default)]
     pub forwarded: u32,
@@ -190,6 +193,25 @@ pub struct Call {
     pub group: bool,
     pub outcome: String,
     pub secs: u64,
+}
+
+/// A poll: its question, whether it takes more than one option, and those.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Poll {
+    pub name: String,
+    pub multi: bool,
+    pub options: Vec<PollOption>,
+}
+
+/// A poll's option: how many voted for it, whether you did, and who.
+#[derive(Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct PollOption {
+    pub name: String,
+    pub count: u32,
+    pub mine: bool,
+    pub by: Vec<Reactor>,
 }
 
 /// A row at the bottom of a business's message; only the ones with a URL

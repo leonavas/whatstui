@@ -258,7 +258,7 @@ open outside	open outside
 Open outside the app	Open outside the app
 Open the chat	Open the chat
 Open the last video	Open the last video
-Open the photo, video, document or place, play the audio	Open the photo, video, document or place, play the audio
+Open the photo, video, document, place or poll's votes, play the audio	Open the photo, video, document, place or poll's votes, play the audio
 open.call	Open
 open.menu	Open
 opens {when}at {time}	opens {when}at {time}
@@ -328,6 +328,8 @@ second	second
 seconds	seconds
 Select and forward	Select and forward
 Select messages	Select messages
+Select one	Select one
+Select one or more	Select one or more
 Select or deselect the message	Select or deselect the message
 Select the chat, when forwarding	Select the chat, when forwarding
 Send	Send
@@ -428,6 +430,7 @@ your photo	your photo
 ↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back	↑↓ move · Enter open · E edit · R react · F forward · Del delete · m menu · Esc back
 ↑↓ move · Enter opens · / search · ? shortcuts	↑↓ move · Enter opens · / search · ? shortcuts
 ↑↓ move · Enter selects · Esc closes	↑↓ move · Enter selects · Esc closes
+↑↓ move · Enter votes · Esc closes	↑↓ move · Enter votes · Esc closes
 ↻ install	↻ install
 ↻ restart	↻ restart
 🎤 Audio	🎤 Audio
@@ -447,5 +450,6 @@ Normal mode, over the messages	Normal mode, over the messages
 Messages (normal mode)	Messages (normal mode)
 Type a message (insert mode)	Type a message (insert mode)
 Vim mode	Vim mode
+View votes	View votes
 -- NORMAL --	-- NORMAL --
 Show a chat without reading it	Show a chat without reading it
