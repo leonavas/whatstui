@@ -1,40 +1,46 @@
-//! Builds the WhatsApp bridge (bridge/, Go + whatsmeow) into
-//! `$OUT_DIR/whatstui-bridge`, for `bridge.rs` to carry inside whatstui.
+//! Puts the WhatsApp helper (rustzap) in `$OUT_DIR/whatstui-bridge`, for
+//! `bridge.rs` to carry inside whatstui: the release in `rustzap.sums`, or
+//! the binary that `RUSTZAP_BIN` names.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn main() {
     let env = |k: &str| std::env::var(k).unwrap_or_else(|_| panic!("{k} not set"));
     let root = PathBuf::from(env("CARGO_MANIFEST_DIR"));
     let out_dir = PathBuf::from(env("OUT_DIR"));
+
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=rustzap.sums");
+    println!("cargo:rerun-if-env-changed=RUSTZAP_BIN");
     let out = out_dir.join("whatstui-bridge");
-    let release = env("PROFILE") == "release";
-
-    let mut args: Vec<String> = vec!["build".into(), "-trimpath".into()];
-    if release {
-        args.extend(["-ldflags".into(), "-s -w".into()]);
-    }
-    args.extend(["-o".into(), out.display().to_string(), ".".into()]);
-
-    // `go` from PATH, or through mise (mise.toml pins it) when it isn't there.
-    let run = |prog: &str, pre: &[&str]| {
-        Command::new(prog)
-            .args(pre)
-            .args(&args)
-            .current_dir(root.join("bridge"))
-            .env("CGO_ENABLED", "1")
-            .status()
-    };
-    let status = run("go", &[]).or_else(|_| run("mise", &["exec", "--", "go"])).expect("go build of bridge/ (install Go, or mise)");
-    assert!(status.success(), "building the WhatsApp bridge (bridge/) failed");
-
-    // The whole folder: a new .go file counts too.
-    for p in ["bridge", "build.rs"] {
-        println!("cargo:rerun-if-changed={p}");
+    match std::env::var("RUSTZAP_BIN").ok().filter(|p| !p.is_empty()).map(PathBuf::from) {
+        Some(bin) => {
+            assert!(bin.is_absolute() && bin.is_file(), "RUSTZAP_BIN is not an absolute path to a file: {}", bin.display());
+            println!("cargo:rerun-if-changed={}", bin.display());
+            std::fs::copy(&bin, &out).unwrap_or_else(|e| panic!("copying {}: {e}", bin.display()));
+        }
+        None => download(&root, &out, &env("CARGO_CFG_TARGET_ARCH")),
     }
 
     locales(&root, &out_dir);
+}
+
+/// The rustzap release that `rustzap.sums` names, checked against its SHA-256.
+fn download(root: &Path, out: &Path, arch: &str) {
+    let sums = std::fs::read_to_string(root.join("rustzap.sums")).expect("reading rustzap.sums");
+    let field = |key: &str| sums.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix(' ')).map(str::trim);
+    let version = field("version").expect("no version in rustzap.sums");
+    let sum = field(arch).unwrap_or_else(|| panic!("rustzap has no release for {arch}: set RUSTZAP_BIN to a build of your own"));
+    let url = format!("https://github.com/leonavas/rustzap/releases/download/v{version}/rustzap-{arch}");
+    let fetched = Command::new("curl").args(["-fsSL", "--proto", "=https", "--retry", "3", "-o"]).arg(out).arg(&url).status();
+    assert!(fetched.is_ok_and(|s| s.success()), "downloading {url} failed (curl): try again, or set RUSTZAP_BIN");
+    let found = Command::new("sha256sum").arg(out).output().expect("running sha256sum");
+    let found = String::from_utf8_lossy(&found.stdout);
+    if found.split_whitespace().next().map(|s| s.trim_start_matches('\\')) != Some(sum) {
+        let _ = std::fs::remove_file(out);
+        panic!("{url} does not have the SHA-256 in rustzap.sums");
+    }
 }
 
 /// Turns `locales/ui/<code>.tsv` into `$OUT_DIR/locales.rs`: one

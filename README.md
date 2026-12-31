@@ -6,18 +6,19 @@ A lightweight WhatsApp client for the terminal. It links to your phone as
 another device (like WhatsApp Web) and shows your chats, groups, pictures,
 voice notes and contact details in a terminal UI.
 
-The WhatsApp side is a small Go helper built on
-[whatsmeow](https://github.com/tulir/whatsmeow), carried inside the
-binary; the interface is Rust ([ratatui](https://ratatui.rs)).
+The WhatsApp side is [rustzap](https://github.com/leonavas/rustzap), a Rust
+port of [whatsmeow](https://github.com/tulir/whatsmeow), carried inside the
+binary; the interface is Rust too ([ratatui](https://ratatui.rs)).
 
 The interface is in English by default and can be switched to Brazilian
 Portuguese or Spanish in **Settings** (account menu, Alt+S), stored as
 `language = pt-BR` or `language = es` in `~/.config/whatstui/config`.
 
 Every text lives in a dictionary, not in the code:
-`locales/ui/<code>.tsv` for the interface and `bridge/locales/<code>.tsv`
-for the WhatsApp helper. Adding a language is adding those two files (with
-their `# name:` line); the build finds them and the settings cycle through
+`locales/ui/<code>.tsv` here for the interface and
+`rust/src/bin/rustzap/locales/<code>.tsv` in rustzap for the WhatsApp
+helper. Adding a language is adding those two files (with their `# name:`
+line); the build finds them and the settings cycle through
 them. Emoji names are optional per language: `src/emoji_<code>.txt` (CLDR)
 plus its arm in `src/emoji.rs`; English falls back to the `emojis` crate.
 
@@ -71,10 +72,9 @@ there's no QR code to scan again. The old binary
 
 ### From source
 
-You need Rust (stable) and Go, with CGO and a C compiler (the helper uses
-SQLite through cgo). The repository pins Go with [mise](https://mise.jdx.dev):
-`mise install`, and the build finds it through `mise exec` when `go` isn't on
-your `PATH`.
+You need Rust (stable) and `curl`: the build downloads the rustzap release
+named in `rustzap.sums` and checks its SHA-256. To use a rustzap of your own,
+set `RUSTZAP_BIN` to its absolute path.
 
 Then either:
 

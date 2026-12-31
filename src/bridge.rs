@@ -1,4 +1,4 @@
-//! The Go helper (bridge/): written to the cache once per build, started with
+//! The helper (rustzap): written to the cache once per build, started with
 //! the data folder, read line by line on its own thread.
 
 use crate::Ev;
@@ -87,6 +87,9 @@ pub struct Msg {
     /// Forwarded, how many times over (WhatsApp's score); 0 when not.
     #[serde(default)]
     pub forwarded: u32,
+    /// Who deleted it for everyone, "other" or "own"; empty when nobody did.
+    #[serde(default)]
+    pub deleted: String,
     /// Its media couldn't be had, here or from the phone.
     #[serde(skip)]
     pub unavailable: bool,
@@ -524,6 +527,7 @@ impl Bridge {
         let _ = std::fs::rename(data.join("bridge.log"), data.join("bridge.log.1"));
         let log = crate::privacy::create_file(&data.join("bridge.log")).map_err(|e| e.to_string())?;
         let mut child = Command::new(program()?)
+            .args(["--mode=whatstui", "--live"])
             .arg(&data)
             .env("WHATSTUI_LANG", crate::i18n::code())
             .stdin(Stdio::piped())

@@ -2,7 +2,7 @@
 //! start-up and every few hours, downloaded and then installed over this
 //! binary from the account menu (or the button by your name), unless
 //! something else (cargo, the system's package manager, nix) owns it; then it
-//! only tells how to update. The Go
+//! only tells how to update. The
 //! helper rides inside the binary, so the new one brings its own
 //! (`bridge::program` writes it to a new `bridge-<hash>/`).
 

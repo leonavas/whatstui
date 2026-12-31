@@ -1,7 +1,7 @@
 # A tag v* builds whatstui for Linux and attaches
 # whatstui-<version>-<target>.tar.gz, with a .sha256, to that tag's
 # release. install.sh downloads exactly these names. Each archive holds the
-# binary (the Go helper inside it), the desktop entry and the icons.
+# binary (the rustzap helper inside it), the desktop entry and the icons.
 name: release
 
 on:
@@ -30,12 +30,6 @@ jobs:
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, Cargo.toml $version"; exit 1; }
-
-      # The WhatsApp helper (bridge/) is Go with cgo (SQLite); build.rs builds it.
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: bridge/go.mod
-          cache-dependency-path: bridge/go.sum
 
       - uses: dtolnay/rust-toolchain@stable
 

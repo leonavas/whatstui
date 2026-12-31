@@ -1,5 +1,5 @@
 //! whatstui: a lightweight WhatsApp client for the terminal. The
-//! WhatsApp side lives in a Go helper (bridge/, whatsmeow) this binary
+//! WhatsApp side lives in a helper (rustzap) this binary
 //! carries; this side is the TUI, fed by the helper's JSON lines. It also
 //! tells other programs what is unread and takes their commands (`events`,
 //! `ipc`, `cli`).
