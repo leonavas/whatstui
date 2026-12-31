@@ -949,6 +949,7 @@ impl App {
                     self.cmd(json!({"c": "history", "chat": chat, "limit": 400}));
                 }
             }
+            Event::Merged { chat, into } => self.merged(chat, into),
             Event::Removed { chat, ids } => self.removed(&chat, &ids),
             Event::Read { chat } => {
                 if let Some(c) = self.chats.iter_mut().find(|c| c.jid == chat) {
@@ -1022,6 +1023,40 @@ impl App {
                 }
             }
             Event::Other => {}
+        }
+    }
+
+    /// What was kept for a chat goes on with the one it's now part of.
+    fn merged(&mut self, chat: String, into: String) {
+        self.msgs.remove(&chat);
+        self.typing.remove(&chat);
+        if let Some(name) = self.names.remove(&chat) {
+            self.names.entry(into.clone()).or_insert(name);
+        }
+        if let Some(id) = self.msg_menu.replies.remove(&chat) {
+            self.msg_menu.replies.entry(into.clone()).or_insert(id);
+        }
+        if let Some(files) = self.attach.files.remove(&chat) {
+            self.attach.files.entry(into.clone()).or_default().extend(files);
+        }
+        if self.profile.as_ref().is_some_and(|p| p.chat == chat) {
+            self.profile = None;
+        }
+        if let Some(m) = self.unread_mark.as_mut().filter(|m| m.chat == chat) {
+            m.chat = into.clone();
+        }
+        if self.cursor.as_deref().and_then(|c| c.strip_prefix("c:")) == Some(chat.as_str()) {
+            self.cursor = Some(format!("c:{into}"));
+        }
+        if self.open.as_ref() == Some(&chat) {
+            self.open = Some(into.clone());
+        }
+        self.drafts.merged.insert(chat.clone(), into.clone());
+        if let Some(text) = self.drafts.texts.remove(&chat) {
+            self.restore_text(into.clone(), text);
+        }
+        if self.open.as_ref() == Some(&into) {
+            self.cmd(json!({"c": "history", "chat": into, "limit": 400}));
         }
     }
 

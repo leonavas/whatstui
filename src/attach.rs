@@ -375,6 +375,7 @@ impl App {
                     return;
                 }
                 for (chat, v) in files {
+                    let chat = self.drafts.merged.get(&chat).cloned().unwrap_or(chat);
                     self.add_files(chat, v);
                 }
                 self.restore_drafts(texts);

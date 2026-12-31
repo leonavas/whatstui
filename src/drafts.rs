@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 pub struct Drafts {
     /// The text of chats other than the open one, whose text is the box's.
     pub texts: HashMap<String, String>,
+    /// Chats now part of another, for drafts read back after that.
+    pub merged: HashMap<String, String>,
     /// What's on disk, to write only changes.
     written: String,
     last_write: Option<Instant>,
@@ -171,15 +173,20 @@ impl App {
     /// The last run's texts, under what's been typed since.
     pub fn restore_drafts(&mut self, texts: HashMap<String, String>) {
         for (chat, text) in texts {
-            if self.open.as_deref() == Some(chat.as_str()) {
-                if self.input.is_empty() {
-                    self.input = text;
-                    self.caret = self.input.chars().count();
-                }
-            } else {
-                self.drafts.texts.entry(chat).or_insert(text);
-            }
+            let chat = self.drafts.merged.get(&chat).cloned().unwrap_or(chat);
+            self.restore_text(chat, text);
         }
         self.drafts.restored = true;
+    }
+
+    pub fn restore_text(&mut self, chat: String, text: String) {
+        if self.open.as_deref() == Some(chat.as_str()) {
+            if self.input.is_empty() {
+                self.input = text;
+                self.caret = self.input.chars().count();
+            }
+        } else {
+            self.drafts.texts.entry(chat).or_insert(text);
+        }
     }
 }

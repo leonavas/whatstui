@@ -331,6 +331,8 @@ pub enum Event {
         #[serde(default)]
         deleted: bool,
     },
+    /// A chat kept under a hidden id, now part of its number's.
+    Merged { chat: String, into: String },
     /// Messages deleted for you, here or on another device.
     Removed { chat: String, ids: Vec<String> },
     /// `from`, the JID of who's typing (or stopped), `who` their name.

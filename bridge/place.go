@@ -56,8 +56,7 @@ func (p *Place) mapsURL() string {
 
 // placeThumb is where a place's map picture goes, beside the media.
 func placeThumb(chat, id string) string {
-	name := strings.NewReplacer("@", "_", ".", "_", ":", "_", "/", "_").Replace(chat + "_" + id)
-	return filepath.Join(mediaDir(), name+".place.jpg")
+	return filepath.Join(mediaDir(), fileKey(chat+"_"+id)+".place.jpg")
 }
 
 // storePlace keeps a message's place and returns it as shown; nil when it

@@ -241,6 +241,9 @@ favorite set on the phone); until then it's kept here only.
 A chat opened with unread messages starts at the first of them, under a
 "N unread messages" divider, as on the phone.
 
+A chat started from a phone number is one chat with its replies; those an
+earlier version split in two are merged when whatstui starts.
+
 When this device's copy of these settings strays from the phone's, it's read
 again in full, or asked of the phone when that isn't enough.
 

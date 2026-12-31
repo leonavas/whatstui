@@ -395,6 +395,7 @@ func main() {
 	if b.cli.Store.ID == nil {
 		b.wipe()
 	}
+	b.mergeLIDs()
 	b.expireMessages()
 	go b.expiryLoop()
 	go b.flushChats()
@@ -547,6 +548,9 @@ func (b *Bridge) handle(raw any) {
 	case *events.AppStateSyncComplete:
 		b.stateSynced(e)
 	case *events.Message:
+		if !e.Info.IsGroup {
+			b.mergeLID(e.Info.Chat, e.Info.SenderAlt, e.Info.RecipientAlt)
+		}
 		if m := b.message(e, 1, 0); m != nil {
 			if m.Media != nil {
 				m.Media.picture(m.Chat, m.ID, m.part)
@@ -1637,7 +1641,13 @@ func (b *Bridge) search(q string) {
 		res, err := b.cli.IsOnWhatsApp(ctx, []string{"+" + digits})
 		cancel()
 		if err == nil && len(res) > 0 {
-			jid := res[0].JID
+			// It answers with the hidden id: the chat goes by the number, as
+			// the replies will.
+			b.mergeLID(res[0].JID)
+			jid := b.norm(res[0].JID)
+			if !res[0].PhoneNumber.IsEmpty() {
+				jid = res[0].PhoneNumber.ToNonAD()
+			}
 			if jid.IsEmpty() {
 				jid = types.NewJID(digits, types.DefaultUserServer)
 			}

@@ -298,8 +298,11 @@ func mediaDir() string {
 
 // mediaFile is where a message's media goes: <mediaDir>/<chat>_<id>.<ext>.
 func mediaFile(chat, id, mimeType string) string {
-	name := strings.NewReplacer("@", "_", ".", "_", ":", "_", "/", "_").Replace(chat + "_" + id)
-	return filepath.Join(mediaDir(), name+"."+extOf(mimeType))
+	return filepath.Join(mediaDir(), fileKey(chat+"_"+id)+"."+extOf(mimeType))
+}
+
+func fileKey(s string) string {
+	return strings.NewReplacer("@", "_", ".", "_", ":", "_", "/", "_").Replace(s)
 }
 
 // Media and profile pictures not seen in this long leave the disk: the keys
