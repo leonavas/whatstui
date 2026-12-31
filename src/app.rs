@@ -1908,6 +1908,22 @@ mod tests {
     }
 
     #[test]
+    fn a_merged_chat_stays_open_with_its_draft() {
+        let mut app = opened();
+        app.drafts.texts.insert("b".into(), "for b".into());
+        app.input = "draft".into();
+        app.on_bridge(Event::Merged { chat: "a".into(), into: "n".into() });
+        assert_eq!(app.open.as_deref(), Some("n"));
+        assert_eq!(app.input, "draft");
+        assert!(!app.msgs.contains_key("a"));
+        app.on_bridge(Event::Merged { chat: "b".into(), into: "m".into() });
+        assert_eq!(app.drafts.texts.get("m").map(String::as_str), Some("for b"));
+        app.restore_drafts([("b".to_string(), "older".to_string()), ("c".to_string(), "kept".to_string())].into());
+        assert_eq!(app.drafts.texts.get("m").map(String::as_str), Some("for b"));
+        assert_eq!(app.drafts.texts.get("c").map(String::as_str), Some("kept"));
+    }
+
+    #[test]
     fn esc_gives_up_the_reply_first() {
         let mut app = opened();
         press(&mut app, KeyCode::Char('r'), KeyModifiers::ALT);
