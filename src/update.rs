@@ -3,8 +3,7 @@
 //! binary from the account menu (or the button by your name), unless
 //! something else (cargo, the system's package manager, nix) owns it; then it
 //! only tells how to update. The
-//! helper rides inside the binary, so the new one brings its own
-//! (`bridge::program` writes it to a new `bridge-<hash>/`).
+//! helper is the same binary, so the new one brings its own.
 
 use crate::Ev;
 use sha2::{Digest, Sha256};

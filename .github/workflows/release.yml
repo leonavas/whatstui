@@ -1,7 +1,7 @@
 # A tag v* builds whatstui for Linux and attaches
 # whatstui-<version>-<target>.tar.gz, with a .sha256, to that tag's
 # release. install.sh downloads exactly these names. Each archive holds the
-# binary (the rustzap helper inside it), the desktop entry and the icons.
+# binary, the desktop entry and the icons.
 name: release
 
 on:

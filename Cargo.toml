@@ -6,6 +6,7 @@ description = "A lightweight WhatsApp client for the terminal"
 license = "Apache-2.0"
 
 [dependencies]
+rustzap = { version = "0.2", features = ["bridge"] }
 ratatui = "0.30"
 crossterm = "0.29"
 emojis = "0.6"

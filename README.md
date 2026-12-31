@@ -16,7 +16,7 @@ Portuguese or Spanish in **Settings** (account menu, Alt+S), stored as
 
 Every text lives in a dictionary, not in the code:
 `locales/ui/<code>.tsv` here for the interface and
-`rust/src/bin/rustzap/locales/<code>.tsv` in rustzap for the WhatsApp
+`rust/src/bridge/locales/<code>.tsv` in rustzap for the WhatsApp
 helper. Adding a language is adding those two files (with their `# name:`
 line); the build finds them and the settings cycle through
 them. Emoji names are optional per language: `src/emoji_<code>.txt` (CLDR)
@@ -72,9 +72,8 @@ there's no QR code to scan again. The old binary
 
 ### From source
 
-You need Rust (stable) and `curl`: the build downloads the rustzap release
-named in `rustzap.sums` and checks its SHA-256. To use a rustzap of your own,
-set `RUSTZAP_BIN` to its absolute path.
+You need Rust (stable) and a C compiler (for SQLite). rustzap comes from
+[crates.io](https://crates.io/crates/rustzap) like any other dependency.
 
 Then either:
 

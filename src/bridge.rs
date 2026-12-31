@@ -1,4 +1,4 @@
-//! The helper (rustzap): written to the cache once per build, started with
+//! The helper (rustzap): this same binary in a process of its own, started with
 //! the data folder, read line by line on its own thread.
 
 use crate::Ev;
@@ -10,7 +10,8 @@ use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::Sender;
 use std::time::{Duration, Instant};
 
-const HELPER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/whatstui-bridge"));
+/// The argument that makes this binary the helper instead of the TUI.
+pub const HELPER: &str = "--whatsapp-helper";
 
 #[derive(Deserialize, Clone, Debug)]
 pub struct Chat {
@@ -481,37 +482,23 @@ pub(crate) fn xdg(var: &str, fallback: &str) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(fallback))
 }
 
-/// The helper, written to `~/.cache/whatstui/bridge-<hash>/` once per
-/// build, older copies removed. `WHATSTUI_BRIDGE` points at another one
-/// (development).
-fn program() -> Result<PathBuf, String> {
-    use sha2::{Digest, Sha256};
-    use std::os::unix::fs::PermissionsExt;
-    if let Some(p) = std::env::var_os("WHATSTUI_BRIDGE") {
-        return Ok(p.into());
+/// This same binary, started again as the helper; `WHATSTUI_BRIDGE` names
+/// another one. After an update the file on disk is another version, so the
+/// running one is asked of the kernel.
+fn program() -> (PathBuf, bool) {
+    match std::env::var_os("WHATSTUI_BRIDGE") {
+        Some(p) => (p.into(), false),
+        None => ("/proc/self/exe".into(), true),
     }
-    let hash: String = Sha256::digest(HELPER).iter().take(6).map(|b| format!("{b:02x}")).collect();
-    let cache = cache_dir();
-    let dir = cache.join(format!("bridge-{hash}"));
-    let path = dir.join("whatstui-bridge");
-    if path.exists() {
-        return Ok(path);
-    }
-    let write = || -> std::io::Result<()> {
-        std::fs::create_dir_all(&cache)?;
-        for e in std::fs::read_dir(&cache)?.flatten() {
-            if e.file_name().to_string_lossy().starts_with("bridge-") {
-                let _ = std::fs::remove_dir_all(e.path());
-            }
+}
+
+/// Up to 0.11.0 the helper was a file of its own in the cache.
+fn drop_old_helpers() {
+    for e in std::fs::read_dir(cache_dir()).into_iter().flatten().flatten() {
+        if e.file_name().to_string_lossy().starts_with("bridge-") {
+            let _ = std::fs::remove_dir_all(e.path());
         }
-        std::fs::create_dir_all(&dir)?;
-        let tmp = dir.join(".whatstui-bridge.tmp");
-        std::fs::write(&tmp, HELPER)?;
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
-        std::fs::rename(&tmp, &path)
-    };
-    write().map_err(|e| tr!("couldn't set up the bridge: {e}", e = e))?;
-    Ok(path)
+    }
 }
 
 pub struct Bridge {
@@ -526,7 +513,10 @@ impl Bridge {
         // The last run's log kept beside, for what happened before a restart.
         let _ = std::fs::rename(data.join("bridge.log"), data.join("bridge.log.1"));
         let log = crate::privacy::create_file(&data.join("bridge.log")).map_err(|e| e.to_string())?;
-        let mut child = Command::new(program()?)
+        drop_old_helpers();
+        let (program, own) = program();
+        let mut child = Command::new(program)
+            .args(own.then_some(HELPER))
             .args(["--mode=whatstui", "--live"])
             .arg(&data)
             .env("WHATSTUI_LANG", crate::i18n::code())

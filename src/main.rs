@@ -83,7 +83,17 @@ fn cell_px() -> Option<(u16, u16)> {
     (s.columns > 0 && s.rows > 0 && s.width > 0 && s.height > 0).then(|| (s.width / s.columns, s.height / s.rows))
 }
 
-fn main() {
+fn main() -> std::process::ExitCode {
+    if std::env::args_os().nth(1).is_some_and(|a| a == bridge::HELPER) {
+        let mut args = std::env::args_os();
+        let name = args.next();
+        return rustzap::bridge::run(name.into_iter().chain(args.skip(1)));
+    }
+    tui();
+    std::process::ExitCode::SUCCESS
+}
+
+fn tui() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
         Some("-V" | "--version") => return println!("whatstui {}", env!("CARGO_PKG_VERSION")),
