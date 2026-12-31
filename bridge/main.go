@@ -180,6 +180,7 @@ type Bridge struct {
 	actions chan Cmd
 	// A round of business names is due (bizNames).
 	bizDue chan struct{}
+	repair stateRepair
 }
 
 type avatarReq struct {
@@ -541,6 +542,10 @@ func (b *Bridge) handle(raw any) {
 		os.Exit(0)
 	case *events.HistorySync:
 		b.historySync(e)
+	case *events.AppStateSyncError:
+		b.stateError(e)
+	case *events.AppStateSyncComplete:
+		b.stateSynced(e)
 	case *events.Message:
 		if m := b.message(e, 1, 0); m != nil {
 			if m.Media != nil {
@@ -1516,7 +1521,7 @@ func (b *Bridge) markRead(chat string, quiet, patch bool) {
 	}
 	if marked || patch {
 		ts, key := b.lastKey(chat)
-		if err := b.cli.SendAppState(b.ctx, appstate.BuildMarkChatAsRead(b.waJID(chat), true, ts, key)); err != nil {
+		if err := b.sendAppState(b.ctx, appstate.BuildMarkChatAsRead(b.waJID(chat), true, ts, key)); err != nil {
 			logf("mark read %s: %v", chat, err)
 		}
 	}

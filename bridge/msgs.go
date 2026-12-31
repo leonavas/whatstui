@@ -102,7 +102,7 @@ func (b *Bridge) deleteForMe(chat string, ids []string) {
 	if len(muts) == 0 {
 		return
 	}
-	if err := b.cli.SendAppState(b.ctx, appstate.PatchInfo{Type: appstate.WAPatchRegularHigh, Mutations: muts}); err != nil {
+	if err := b.sendAppState(b.ctx, appstate.PatchInfo{Type: appstate.WAPatchRegularHigh, Mutations: muts}); err != nil {
 		logf("delete for me %s: %v", chat, err)
 		emit(map[string]any{"t": "error", "text": tr("couldn't delete on other devices: ") + err.Error()})
 	}

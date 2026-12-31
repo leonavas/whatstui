@@ -70,7 +70,7 @@ func (b *Bridge) stickersOnce() {
 	if b.meta("stickers") != "" {
 		return
 	}
-	if err := b.cli.FetchAppState(b.ctx, appstate.WAPatchRegularLow, true, false); err != nil {
+	if err := b.cli.FetchAppState(b.ctx, appstate.WAPatchRegularLow, true, false); err != nil && !brokenState(err) {
 		logf("app state resync for stickers: %v", err)
 		return
 	}
@@ -154,7 +154,7 @@ func (b *Bridge) stickerFav(c Cmd) {
 			Value:   &waSyncAction.SyncActionValue{StickerAction: a},
 		}},
 	}
-	if err := b.cli.SendAppState(b.ctx, patch); err != nil {
+	if err := b.sendAppState(b.ctx, patch); err != nil {
 		logf("sticker %s %s %s: %v", c.Action, c.Chat, c.ID, err)
 		emit(map[string]any{"t": "error", "text": tr("couldn't update favorite stickers: ") + err.Error()})
 		if on {

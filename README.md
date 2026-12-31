@@ -241,6 +241,9 @@ favorite set on the phone); until then it's kept here only.
 A chat opened with unread messages starts at the first of them, under a
 "N unread messages" divider, as on the phone.
 
+When this device's copy of these settings strays from the phone's, it's read
+again in full, or asked of the phone when that isn't enough.
+
 A chat read on the phone stops being unread here, with read receipts on or
 off, and edits made on the phone change their message here too. Business
 chats you haven't saved go by their verified name, as on WhatsApp Web.

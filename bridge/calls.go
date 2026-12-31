@@ -438,7 +438,7 @@ func (b *Bridge) callsOnce() {
 		return
 	}
 	for _, name := range []appstate.WAPatchName{appstate.WAPatchRegular, appstate.WAPatchRegularLow, appstate.WAPatchRegularHigh} {
-		if err := b.cli.FetchAppState(b.ctx, name, true, false); err != nil {
+		if err := b.cli.FetchAppState(b.ctx, name, true, false); err != nil && !brokenState(err) {
 			logf("app state calls %s: %v", name, err)
 			return
 		}

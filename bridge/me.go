@@ -51,7 +51,7 @@ func (b *Bridge) setName(text string) {
 	}
 	ctx, cancel := context.WithTimeout(b.ctx, 20*time.Second)
 	defer cancel()
-	if err := b.cli.SendAppState(ctx, appstate.BuildSettingPushName(name)); err != nil {
+	if err := b.sendAppState(ctx, appstate.BuildSettingPushName(name)); err != nil {
 		logf("set_name: %v", err)
 		setDone("name", "", err)
 		return

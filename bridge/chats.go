@@ -155,7 +155,7 @@ func (b *Bridge) resyncOnce() {
 		return
 	}
 	for _, name := range []appstate.WAPatchName{appstate.WAPatchRegularLow, appstate.WAPatchRegularHigh} {
-		if err := b.cli.FetchAppState(b.ctx, name, true, false); err != nil {
+		if err := b.cli.FetchAppState(b.ctx, name, true, false); err != nil && !brokenState(err) {
 			logf("app state resync %s: %v", name, err)
 			return
 		}
@@ -467,7 +467,7 @@ func (b *Bridge) chatAction(c Cmd) {
 		return
 	}
 	b.flush()
-	if err := b.cli.SendAppState(b.ctx, patch); err != nil {
+	if err := b.sendAppState(b.ctx, patch); err != nil {
 		logf("chat %s %s: %v", c.Action, chat, err)
 		emit(map[string]any{"t": "error", "text": what + ": " + err.Error()})
 		if undo != nil {
