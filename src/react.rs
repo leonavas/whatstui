@@ -95,6 +95,9 @@ impl App {
         if self.phase != Phase::Ready {
             return self.note(tr!("Still connecting; try again in a moment."));
         }
+        if self.msgs.get(chat).is_some_and(|l| l.iter().any(|m| m.id == id && !m.deleted.is_empty())) {
+            return self.note(tr!("Can't react to this message"));
+        }
         let mine = self
             .msgs
             .get(chat)
@@ -289,6 +292,9 @@ pub fn draw_quick(f: &mut Frame, app: &mut App) {
         return;
     }
     let Some(id) = app.hover_msg.clone() else { return };
+    if app.open.as_ref().and_then(|c| app.msgs.get(c)).is_some_and(|l| l.iter().any(|m| m.id == id && !m.deleted.is_empty())) {
+        return;
+    }
     let Some(h) = app.bubbles.iter().find(|h| h.id == id) else { return };
     let sel = prev.filter(|q| q.id == id).and_then(|q| q.sel);
     let area = app.msgs_area;

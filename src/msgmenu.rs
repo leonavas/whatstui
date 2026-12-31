@@ -288,6 +288,17 @@ fn revoked(m: &Msg) -> bool {
     m.media.is_none() && m.text.starts_with(REVOKED)
 }
 
+/// Deleted by another, its content still here: shown under a notice.
+pub(crate) fn kept(m: &Msg) -> bool {
+    m.deleted == "other" && !revoked(m)
+}
+
+/// Whether the server still has it to refer to: a reply, a reaction, an
+/// edit or a vote on a deleted one goes nowhere.
+pub(crate) fn answerable(m: &Msg) -> bool {
+    m.deleted.is_empty() && !revoked(m)
+}
+
 /// What the bridge writes for a message whose content it didn't keep (a
 /// contact, a place, a poll, media from before the keys were kept), in
 /// any language; the icon-only ones read the same everywhere.
@@ -378,7 +389,7 @@ impl App {
             && m.card.is_none()
             && m.call.is_none()
             && m.poll.is_none()
-            && !revoked(m)
+            && answerable(m)
             && chrono::Utc::now().timestamp() - m.ts < EDIT_SECS
             && self.writable(chat)
     }
@@ -386,7 +397,7 @@ impl App {
     fn acts(&self, chat: &str, id: &str) -> Vec<Act> {
         let Some(m) = self.find_msg(chat, id) else { return Vec::new() };
         let mut v = Vec::new();
-        if !revoked(m) && self.writable(chat) {
+        if answerable(m) && self.writable(chat) {
             v.push(Act::Reply);
         }
         if !plain(m).is_empty() {
@@ -395,7 +406,7 @@ impl App {
         if self.editable(chat, m) {
             v.push(Act::Edit);
         }
-        if !revoked(m) && self.writable(chat) {
+        if answerable(m) && self.writable(chat) {
             v.push(Act::React);
         }
         if forwardable(m) {
@@ -427,7 +438,7 @@ impl App {
         let now = chrono::Utc::now().timestamp();
         let everyone = !self.self_chat(&s.chat)
             && self.writable(&s.chat)
-            && s.ids.iter().all(|id| self.find_msg(&s.chat, id).is_some_and(|m| m.from_me && !revoked(m) && now - m.ts < REVOKE_SECS));
+            && s.ids.iter().all(|id| self.find_msg(&s.chat, id).is_some_and(|m| m.from_me && answerable(m) && now - m.ts < REVOKE_SECS));
         let mut v = vec![Choice::Cancel, Choice::Me];
         if everyone {
             v.push(Choice::Everyone);
@@ -496,7 +507,7 @@ impl App {
     fn reply_msg(&self) -> Option<&Msg> {
         let chat = self.open.as_ref()?;
         let id = self.msg_menu.replies.get(chat)?;
-        self.find_msg(chat, id).filter(|m| !revoked(m))
+        self.find_msg(chat, id).filter(|m| answerable(m))
     }
 
     pub fn replying(&self) -> bool {
@@ -520,7 +531,7 @@ impl App {
     /// Sending: the message the chat's reply quotes, if it's still there.
     pub fn take_reply(&mut self, chat: &str) -> Option<String> {
         let id = self.msg_menu.replies.remove(chat)?;
-        self.find_msg(chat, &id).filter(|m| !revoked(m)).map(|m| m.id.clone())
+        self.find_msg(chat, &id).filter(|m| answerable(m)).map(|m| m.id.clone())
     }
 
     /// Alt+R: a reply to the last message; again, to the one before.
@@ -529,7 +540,7 @@ impl App {
         if !self.writable(&chat) {
             return;
         }
-        let list: Vec<&Msg> = self.msgs.get(&chat).map(|l| l.iter().filter(|m| !revoked(m) && m.call.is_none()).collect()).unwrap_or_default();
+        let list: Vec<&Msg> = self.msgs.get(&chat).map(|l| l.iter().filter(|m| answerable(m) && m.call.is_none()).collect()).unwrap_or_default();
         let cur = self.reply_msg().map(|m| m.id.clone());
         let at = cur.and_then(|id| list.iter().position(|m| m.id == id)).unwrap_or(list.len());
         let Some(id) = at.checked_sub(1).map(|i| list[i].id.clone()) else { return };
@@ -814,16 +825,8 @@ impl App {
         if self.msg_menu.editing.as_ref().is_some_and(|e| s.ids.contains(&e.id)) {
             self.cancel_edit();
         }
-        if everyone {
-            if let Some(list) = self.msgs.get_mut(&s.chat) {
-                for m in list.iter_mut().filter(|m| s.ids.contains(&m.id)) {
-                    m.text = tr!("🚫 You deleted this message").into();
-                    m.media = None;
-                    m.card = None;
-                    m.reactions.clear();
-                }
-            }
-        } else {
+        // For everyone, it goes once the bridge says it was deleted.
+        if !everyone {
             // Gone for you: the picked message, if among them, gives way.
             self.repick(&s.chat, &s.ids);
             if let Some(list) = self.msgs.get_mut(&s.chat) {

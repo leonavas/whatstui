@@ -122,6 +122,9 @@ impl App {
         if self.phase != Phase::Ready {
             return self.note(tr!("Still connecting; try again in a moment."));
         }
+        if self.msgs.get(chat).is_some_and(|l| l.iter().any(|m| m.id == id && !m.deleted.is_empty())) {
+            return self.note(tr!("This message was deleted by the user"));
+        }
         let Some(p) = self.poll_of(chat, id).filter(|p| i < p.options.len()) else { return };
         let picked = picks(p, i);
         self.cmd(json!({"c": "vote", "chat": chat, "id": id, "options": picked}));

@@ -1837,7 +1837,7 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
 
         // Only emojis: big, the time in a pill under their right end. A
         // sticker goes the same way, its picture without a bubble.
-        let big = cell.filter(|_| m.quote.is_empty() && m.forwarded == 0).and_then(|c| crate::bigemoji::cells(&m.text, c)).map(|(w, h)| (w as usize, h, None));
+        let big = cell.filter(|_| m.quote.is_empty() && m.forwarded == 0 && !crate::msgmenu::kept(m)).and_then(|c| crate::bigemoji::cells(&m.text, c)).map(|(w, h)| (w as usize, h, None));
         let sticker = cell.and_then(|(cw, ch)| {
             let md = m.media.as_ref().filter(|md| md.kind == "sticker")?;
             let cols = (STICKER_ROWS as f64 * ch as f64 / cw.max(1) as f64).round() as usize;
@@ -1851,6 +1851,11 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
                 let shown = truncate(&m.sender_name, inner);
                 name_at = Some((out.len(), left, shown.width()));
                 out.push(Line::from(vec![Span::raw(" ".repeat(left)), Span::styled(shown, name)]));
+            }
+            if crate::msgmenu::kept(m) {
+                let label = truncate(&format!("🚫 {}", tr!("This message was deleted by the user")), inner);
+                let x = if m.from_me { width.saturating_sub(2 + label.width()) } else { left };
+                out.push(Line::from(vec![Span::raw(" ".repeat(x)), Span::styled(label, Style::new().fg(crate::theme::meta_in()).add_modifier(Modifier::ITALIC))]));
             }
             let mut stamp = vec![Span::styled(format!(" {}", t.format("%H:%M")), Style::new().fg(crate::theme::meta_in()).bg(crate::theme::day_pill()))];
             // Big emojis only come with pictures: the ticks are one, over blanks.
@@ -1892,6 +1897,10 @@ fn message_lines(msgs: &[Msg], width: usize, group: bool, faces: Option<u16>, ce
             let shown = truncate(&m.sender_name, inner);
             name_w = Some(shown.width());
             rows.push(vec![Span::styled(shown, Style::new().fg(who_color).bg(bg).add_modifier(Modifier::BOLD))]);
+        }
+        // Deleted by another: its content stays, under this notice.
+        if crate::msgmenu::kept(m) {
+            rows.extend(wrap_rows(&format!("🚫 {}", tr!("This message was deleted by the user")), inner, meta.add_modifier(Modifier::ITALIC)));
         }
         // Forwarded: WhatsApp's label in italics, over the rest.
         if m.forwarded > 0 {

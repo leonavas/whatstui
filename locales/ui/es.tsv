@@ -362,6 +362,7 @@ This message can no longer be edited	Este mensaje ya no se puede editar
 This message can't be forwarded	Este mensaje no se puede reenviar
 This message has no text to copy	Este mensaje no tiene texto para copiar
 This message has no file to save	Este mensaje no tiene archivo para guardar
+This message was deleted by the user	El usuario eliminó este mensaje
 This number isn't on WhatsApp	Este número no está en WhatsApp
 This number isn't on WhatsApp.	Este número no está en WhatsApp.
 Thursday	jueves
@@ -439,7 +440,6 @@ your photo	tu foto
 📍 Live location	📍 Ubicación en tiempo real
 📍 Location	📍 Ubicación
 📷 Photo	📷 Foto
-🚫 You deleted this message	🚫 Has eliminado este mensaje
 This chat doesn't take messages	Este chat no admite mensajes
 -- INSERT -- · Esc for normal mode	-- INSERCIÓN -- · Esc para modo normal
 i to type a message · h back	i para escribir un mensaje · h atrás

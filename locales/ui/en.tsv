@@ -362,6 +362,7 @@ This message can no longer be edited	This message can no longer be edited
 This message can't be forwarded	This message can't be forwarded
 This message has no text to copy	This message has no text to copy
 This message has no file to save	This message has no file to save
+This message was deleted by the user	This message was deleted by the user
 This number isn't on WhatsApp	This number isn't on WhatsApp
 This number isn't on WhatsApp.	This number isn't on WhatsApp.
 Thursday	Thursday
@@ -439,7 +440,6 @@ your photo	your photo
 📍 Live location	📍 Live location
 📍 Location	📍 Location
 📷 Photo	📷 Photo
-🚫 You deleted this message	🚫 You deleted this message
 This chat doesn't take messages	This chat doesn't take messages
 -- INSERT -- · Esc for normal mode	-- INSERT -- · Esc for normal mode
 i to type a message · h back	i to type a message · h back
